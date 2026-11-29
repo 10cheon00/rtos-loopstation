@@ -7,6 +7,7 @@ extern "C" {
 
 #include "button_id.hpp"
 
+void StateTask_LoopQuantizationTimerCallback(void* argument);
 void StateTask_Init(void* argument);
 
 #ifdef __cplusplus

@@ -9,6 +9,7 @@
 #include "button_state.hpp"
 #include "encoder_id.hpp"
 #include "knob_id.hpp"
+#include "track_state.hpp"
 
 struct ButtonEvent {
   TickType_t timestamp_ticks;
@@ -27,7 +28,13 @@ struct AdcConversionEvent {
   uint16_t adc_value;
 };
 
+struct LoopQuantizationEvent {
+  uint8_t track_index;
+  TrackStateMachine::ActionId action_id;
+};
+
 using StateEventVariant =
-    std::variant<ButtonEvent, EncoderRotationEvent, AdcConversionEvent>;
+    std::variant<ButtonEvent, EncoderRotationEvent, AdcConversionEvent,
+                 LoopQuantizationEvent>;
 
 #endif

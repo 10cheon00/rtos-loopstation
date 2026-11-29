@@ -10,8 +10,11 @@ namespace TrackStateMachine {
 enum class Id : std::uint8_t {
   NONE = ID_NONE,
   IDLE,
+  RESERVED_RECORDING,
   RECORDING,
+  RESERVED_STOPPING,
   STOPPED,
+  RESERVED_PLAYING,
   PLAYING,
   OVERDUBBING,
   COUNT,

@@ -18,7 +18,12 @@ enum class ActionId : std::uint8_t {
   COUNT,
 };
 
-using TransitionEntry = EnumEntry<ActionId, Id>;
+struct TransitionIdPair {
+  Id direct_transition_id;
+  Id reserved_transition_id;
+};
+
+using TransitionEntry = EnumEntry<ActionId, TransitionIdPair>;
 using TransitionEntryArray =
     std::array<TransitionEntry, static_cast<size_t>(ActionId::COUNT)>;
 
@@ -28,7 +33,7 @@ class State {
       : id(id), transition_table(transition_entries) {}
 
  public:
-  const Id GetNextStateIdFromActionId(ActionId action_id) const {
+  const TransitionIdPair GetTransitionIdPairFromActionId(ActionId action_id) const {
     return this->transition_table[action_id];
   }
 
@@ -37,7 +42,7 @@ class State {
 
  private:
   const Id id;
-  const EnumMap<ActionId, Id> transition_table;
+  const EnumMap<ActionId, TransitionIdPair> transition_table;
 };
 
 }  // namespace TrackStateMachine

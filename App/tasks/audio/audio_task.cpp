@@ -26,8 +26,9 @@
 
 #define SDRAM_BASE_ADDRESS 0xC0000000
 #define SDRAM_SIZE 0x3FFFFFF
-#define TRACK_FRAME_BUFFER_SIZE \
-  0x35D540  // 44100 Hz/s * 4 byte * 2 channel * 10 s
+#define TRACK_FRAME_BUFFER_SIZE                                             \
+  1ULL * SAMPLING_FREQUENCY * 4ULL * CHANNEL_COUNT* TRACK_MAX_DURATION_MS / \
+      1000ULL
 
 struct ErrorLog {
   uint32_t sdram_write_error;
