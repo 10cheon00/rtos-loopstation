@@ -17,6 +17,7 @@
 #include "knob_id.hpp"
 #include "knob_to_parameter_map.hpp"
 #include "mcp23017.hpp"
+#include "mutable_enum_map.hpp"
 #include "page_navigation_bitset.hpp"
 #include "parameter_enum_value.hpp"
 #include "parameter_updater.hpp"
@@ -28,8 +29,13 @@
 #include "state_task_context.hpp"
 #include "system_init_event_flag.hpp"
 #include "system_parameter_store.hpp"
+#include "timers.h"
 #include "track_start_mode.hpp"
+#include "track_state.hpp"
+#include "track_state_id.hpp"
 #include "track_state_machine.hpp"
+#include "track_state_machine_context.hpp"
+#include "track_state_transition_condition.hpp"
 #include "ui_state_machine.hpp"
 #include "ui_state_map.hpp"
 #include "ui_state_navigation_tree.hpp"
@@ -52,19 +58,16 @@ static void DispatchButtonEventToUiStateMachine(ButtonEvent& event);
 static void TryChangePageIndex(ButtonId id);
 static void TryTransitionUiStateMachine(ButtonId id);
 static void DispatchButtonEventToTrackStateMachine(ButtonEvent& event);
-static bool IsOtherTrackOnRecording(const TrackEntry& entry);
-static bool WouldTrackTransition(const TrackEntry& entry,
-                                 TrackStateMachine::ActionId action_id,
-                                 TrackStateMachine::Id from,
-                                 TrackStateMachine::Id to);
-static bool IsRecordedTrackExist(TrackEntry& entry);
+static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
+    const TrackEntry& my_track_entry);
+static void TryTransitionTrackStateMachine(
+    TrackEntry& track_entry, TrackStateMachine::ActionId action_id,
+    TrackStateMachine::TransitionCondition transition_condition);
 static void CalculateMasterBpm();
-static void StartLoopQuantizationTimer(const TrackEntry& entry,
-                                       TrackStateMachine::ActionId action_id);
+static void TryStartLoopQuantizationTimer(
+    const TrackEntry& entry, TrackStateMachine::ActionId action_id,
+    TrackStateMachine::TransitionCondition transition_condition);
 static TickType_t GetTicksUntilNextBeat();
-static TaskStatus TransitionTrackStateMachine(
-    TrackStateMachine::StateMachine& track_state_machine,
-    TrackStateMachine::ActionId action_id);
 static bool IsButtonHoldEventOrDoubleTapEvent(ButtonEvent& button_event);
 static void HandleEncoderRotationEvent(
     EncoderRotationEvent& encoder_rotation_event);
@@ -254,9 +257,11 @@ static void HandleButtonEvent(ButtonEvent& event) {
   } else if (IsButtonHoldEventOrDoubleTapEvent(event)) {
     for (auto& entry : context.track_entry) {
       if (event.id == entry.track_button_id_set.stop_id) {
+        // TODO:
         // 정지 버튼을 꾹 눌렀으므로 트랙을 초기화해야함
-        entry.state_machine.TryDirectTransition(
-            TrackStateMachine::ActionId::ENTER_RESET);
+        // entry.state_machine.TryTransition(
+        //     TrackStateMachine::ActionId::ENTER_RESET,
+        //     TrackStateMachine::TransitionCondition::NONE);
         break;
       }
     }
@@ -312,91 +317,95 @@ static void TryTransitionUiStateMachine(ButtonId id) {
 }
 
 static void DispatchButtonEventToTrackStateMachine(ButtonEvent& event) {
-  /**
-   * TODO:
-   * RECORDING / OVERDUBBING 상태를 갖는 상태 머신은 1개 이하여야 함.
-   * 다른 트랙이 RECORDING / OVERDUBBING일 때 내 트랙이 IDLE -> RECORDING / PLAYING -> OVERDUBBING 이벤트라면
-   * 다른 트랙이 녹음을 종료하고 내 트랙이 녹음을 시작함
-   * 다른 트랙 : RECORDING 내 트랙 : IDLE => 다른 트랙이 최초 녹음이면 바로 종료 후 내 트랙은 RECORDING으로 전이
-   *                                  => 다른 트랙이 최초 녹음이 아니면 둘 다 루프 퀀트 적용
-   * 다른 트랙 : OVERDUBBING 내 트랙 : IDLE => 다른 트랙은 PLAYING으로 즉시 전이, 내 트랙은 루프 퀀트 적용
-   * 다른 트랙 : RECORDING 내 트랙 : PLAYING => 둘 다 루프 퀀트 적용
-   * 다른 트랙 : OVERDUBBING 내 트랙 : PLAYING => 둘 다 즉시 전이
-   * 
-   * 다른 트랙 : PLAYING 내 트랙 : RECORDING->PLAYING / STOPPED => 내 트랙은 루프 퀀트 적용
-   * 
-   * 그 외의 경우는 즉시 전이
-
-   * 녹음된 트랙이 있는데 재생중인 트랙이 없다면 last_beat_ticks를 현재로 초기화해야함.
-   * 그 트랙의 종료 시점에는 루프 퀀트를 적용.
-   */
   for (auto& entry : context.track_entry) {
     if (event.id == entry.track_button_id_set.play_record_id ||
         event.id == entry.track_button_id_set.stop_id) {
       TrackStateMachine::ActionId action_id =
           ButtonToTrackActionMap::Get(event.id);
-      if (WouldTrackTransition(entry, action_id, TrackStateMachine::Id::IDLE,
-                               TrackStateMachine::Id::RECORDING)) {
-        // 녹음 중인 다른 트랙이 있는지 검사
-        if (context.on_recording_track != std::nullopt) {
-          entry.state_machine.TryReserveTransition(action_id);
-          StartLoopQuantizationTimer(entry, action_id);
-        } else {
-          entry.state_machine.TryDirectTransition(action_id);
-        }
-      } else if (WouldTrackTransition(entry, action_id,
-                                      TrackStateMachine::Id::RECORDING,
-                                      TrackStateMachine::Id::PLAYING) ||
-                 WouldTrackTransition(entry, action_id,
-                                      TrackStateMachine::Id::RECORDING,
-                                      TrackStateMachine::Id::STOPPED)) {
-        if (IsRecordedTrackExist()) {
-        }
-      } else {
-        entry.state_machine.TryDirectTransition(action_id);
-      }
-      break;
+      TrackStateMachine::TransitionCondition transition_condition =
+          GetTrackStateTransitionCondition(entry);
+
+      TryTransitionTrackStateMachine(entry, action_id, transition_condition);
     }
   }
 }
 
-static bool IsOtherTrackOnRecording(const TrackEntry& entry) {
-  for (const auto& track_entry : context.track_entry) {
-    if (&entry == &track_entry) {
+static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
+    const TrackEntry& my_track_entry) {
+  constexpr uint8_t OTHER_TRACK_COUNT = TRACK_COUNT - 1;
+  MutableEnumMap<TrackStateMachine::Id, std::uint8_t> other_track_id_counts;
+  for (const TrackEntry& track_entry : context.track_entry) {
+    if (&track_entry == &my_track_entry) {
       continue;
     }
     TrackStateMachine::Id id =
         track_entry.state_machine.GetCurrentState()->GetId();
-    return id == TrackStateMachine::Id::RESERVED_RECORDING ||
-           id == TrackStateMachine::Id::RECORDING ||
-           id == TrackStateMachine::Id::RESERVED_PLAYING ||
-           id == TrackStateMachine::Id::RESERVED_STOPPING ||
-           id == TrackStateMachine::Id::OVERDUBBING;
+    other_track_id_counts[id]++;
   }
-  return false;
+
+  if (other_track_id_counts[TrackStateMachine::Id::IDLE] == OTHER_TRACK_COUNT) {
+    return TrackStateMachine::TransitionCondition::ALL_IDLE_TRACK;
+  }
+  if (other_track_id_counts[TrackStateMachine::Id::IDLE] +
+          other_track_id_counts[TrackStateMachine::Id::STOPPED] ==
+      OTHER_TRACK_COUNT) {
+    return TrackStateMachine::TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK;
+  }
+  if (other_track_id_counts[TrackStateMachine::Id::IDLE] +
+          other_track_id_counts[TrackStateMachine::Id::STOPPED] +
+          other_track_id_counts[TrackStateMachine::Id::PLAYING] ==
+      OTHER_TRACK_COUNT) {
+    return TrackStateMachine::TransitionCondition::OTHER_TRACK_PLAYING;
+  }
+
+  if (other_track_id_counts[TrackStateMachine::Id::IDLE] +
+          other_track_id_counts[TrackStateMachine::Id::RECORDING] ==
+      OTHER_TRACK_COUNT) {
+    return TrackStateMachine::TransitionCondition::OTHER_TRACK_FIRST_RECORDING;
+  }
+
+  if (other_track_id_counts[TrackStateMachine::Id::RESERVED_RECORDING] +
+          other_track_id_counts[TrackStateMachine::Id::RECORDING] +
+          other_track_id_counts[TrackStateMachine::Id::RESERVED_PLAYING] +
+          other_track_id_counts[TrackStateMachine::Id::RESERVED_STOPPING] ==
+      1) {
+    return TrackStateMachine::TransitionCondition::OTHER_TRACK_RECORDING;
+  }
+
+  if (other_track_id_counts[TrackStateMachine::Id::OVERDUBBING] == 1) {
+    return TrackStateMachine::TransitionCondition::OTHER_TRACK_OVERDUBBING;
+  }
+  return TrackStateMachine::TransitionCondition::NONE;
 }
 
-static bool WouldTrackTransition(const TrackEntry& entry,
-                                 TrackStateMachine::ActionId action_id,
-                                 TrackStateMachine::Id from,
-                                 TrackStateMachine::Id to) {
-  TrackStateMachine::Id current_state_id =
-      entry.state_machine.GetCurrentState()->GetId();
+static void TryTransitionTrackStateMachine(
+    TrackEntry& track_entry, TrackStateMachine::ActionId action_id,
+    TrackStateMachine::TransitionCondition transition_condition) {
+  TrackStateMachine::Id id =
+      track_entry.state_machine.GetCurrentState()->GetId();
   TrackStateMachine::Id next_state_id =
-      entry.state_machine.GetCurrentState()->GetTransitionIdPairFromActionId(
-          action_id);
-  return current_state_id == from && next_state_id == to;
-}
-
-static bool IsRecordedTrackExist() {
-  return std::any_of(context.track_entry.begin(), context.track_entry.end(),
-                     [](auto& entry) {
-                       TrackStateMachine::Id id =
-                           entry.state_machine.GetCurrentState()->GetId();
-                       return id == TrackStateMachine::Id::PLAYING ||
-                              id == TrackStateMachine::Id::OVERDUBBING ||
-                              id == TrackStateMachine::Id::STOPPED;
-                     });
+      track_entry.state_machine.GetCurrentState()->GetNextStateIdFrom(
+          action_id, transition_condition);
+  if (next_state_id == TrackStateMachine::Id::RESERVED_RECORDING ||
+      next_state_id == TrackStateMachine::Id::RESERVED_PLAYING ||
+      next_state_id == TrackStateMachine::Id::RESERVED_STOPPING ||
+      next_state_id == TrackStateMachine::Id::RESERVED_OVERDUBBING) {
+    TryStartLoopQuantizationTimer(track_entry, action_id, transition_condition);
+  }
+  if (id == TrackStateMachine::Id::IDLE &&
+      transition_condition ==
+          TrackStateMachine::TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK) {
+    // 템포 리셋
+    TickType_t now = osKernelGetTickCount();
+    context.master_bpm.last_beat_ticks = now;
+    context.master_bpm.start_recording_ticks = now;
+  } else if (id == TrackStateMachine::Id::RECORDING &&
+             transition_condition ==
+                 TrackStateMachine::TransitionCondition::ALL_IDLE_TRACK) {
+    context.master_bpm.end_recording_ticks = osKernelGetTickCount();
+    CalculateMasterBpm();
+  }
+  track_entry.state_machine.Transition(next_state_id);
 }
 
 static void CalculateMasterBpm() {
@@ -426,19 +435,17 @@ static void CalculateMasterBpm() {
   }
 }
 
-static void StartLoopQuantizationTimer(const TrackEntry& entry,
-                                       TrackStateMachine::ActionId action_id) {
-  uint8_t track_index = 0;
-  while (track_index < TRACK_COUNT) {
-    if (&context.track_entry[track_index] == &entry) {
-      break;
-    }
-    track_index++;
+static void TryStartLoopQuantizationTimer(
+    const TrackEntry& entry, TrackStateMachine::ActionId action_id,
+    TrackStateMachine::TransitionCondition transition_condition) {
+  entry.state_machine.GetContext().transition_reservation = {
+      .action_id = action_id,
+      .transition_condition = transition_condition,
+  };
+  if (xTimerIsTimerActive((TimerHandle_t)context.loop_quantization.timer)) {
+    TickType_t wait_ticks = GetTicksUntilNextBeat();
+    osTimerStart(context.loop_quantization.timer, wait_ticks);
   }
-  context.loop_quantization.track_index = track_index;
-  context.loop_quantization.action_id = action_id;
-  TickType_t wait_ticks = GetTicksUntilNextBeat();
-  osTimerStart(context.loop_quantization.timer, wait_ticks);
 }
 
 static TickType_t GetTicksUntilNextBeat() {
@@ -492,12 +499,18 @@ static void HandleAdcConversionEvent(AdcConversionEvent& event) {
  */
 static void HandleLoopQuantizationEvent(
     LoopQuantizationEvent& loop_quantization_event) {
-  TrackEntry& track_entry =
-      context.track_entry[loop_quantization_event.track_index];
-  track_entry.state_machine.TryDirectTransition(
-      loop_quantization_event.action_id);
-  context.loop_quantization.action_id = TrackStateMachine::ActionId::NONE;
-  context.loop_quantization.track_index = UINT8_MAX;
+  for (TrackEntry& track_entry : context.track_entry) {
+    TrackStateMachine::TransitionReservation& transition_reservation =
+        track_entry.state_machine.GetContext().transition_reservation;
+    track_entry.state_machine.TryTransition(
+        transition_reservation.action_id,
+        transition_reservation.transition_condition);
+
+    transition_reservation = {
+        .action_id = TrackStateMachine::ActionId::NONE,
+        .transition_condition = TrackStateMachine::TransitionCondition::NONE,
+    };
+  }
 }
 
 static TaskStatus UpdateDisplaySnapshotMailbox() {

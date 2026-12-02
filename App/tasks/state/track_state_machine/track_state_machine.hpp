@@ -4,6 +4,7 @@
 #include "track_state.hpp"
 #include "track_state_machine_context.hpp"
 #include "track_state_pointer_map.hpp"
+#include "track_state_transition_condition.hpp"
 
 namespace TrackStateMachine {
 
@@ -21,30 +22,19 @@ class StateMachine {
   TrackStatePointer GetCurrentState() const { return this->current_state; }
   Context& GetContext() const { return this->context; }
 
-  void TryDirectTransition(ActionId action_id) {
-    Id next_state_id =
-        this->current_state->GetTransitionIdPairFromActionId(action_id)
-            .direct_transition_id;
-    State* next_state = TrackStatePointerMap::Get(next_state_id);
-    if (next_state == NULL) {
-      // TODO:
-      // 전이가 안된 경우에 대해 예외처리 하기
-      return;
-    }
-    this->current_state = next_state;
-    this->current_state->OnEnter(this->context);
+  void TryTransition(ActionId action_id,
+                     TransitionCondition transition_condition) {
+    Transition(
+        GetCurrentState()->GetNextStateIdFrom(action_id, transition_condition));
   }
 
-  void TryReserveTransition(ActionId action_id) {
-    Id next_state_id =
-        this->current_state->GetTransitionIdPairFromActionId(action_id)
-            .reserved_transition_id;
-    State* next_state = TrackStatePointerMap::Get(next_state_id);
-    if (next_state == NULL) {
+  void Transition(Id next_state_id) {
+    if (next_state_id == Id::NONE) {
       // TODO:
       // 전이가 안된 경우에 대해 예외처리 하기
       return;
     }
+    TrackStatePointer next_state = TrackStatePointerMap::Get(next_state_id);
     this->current_state = next_state;
     this->current_state->OnEnter(this->context);
   }

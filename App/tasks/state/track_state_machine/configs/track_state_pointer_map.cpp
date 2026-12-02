@@ -7,6 +7,7 @@ namespace TrackStateClass {
 
 using namespace TrackStateMachine;
 
+// 미등록 조합은 EnumMap의 기본값인 Id::NONE으로 전이하지 않는다.
 static IdleState idle_state;
 static ReservedRecordingState reserved_recording_state;
 static RecordingState recording_state;
@@ -15,6 +16,7 @@ static StoppedState stopped_state;
 static ReservedPlayingState reserved_playing_state;
 static PlayingState playing_state;
 static OverdubbingState overdubbing_state;
+static ReservedOverdubbingState reseved_overdubbing_state;
 
 }  // namespace TrackStateClass
 }  // namespace TrackStatePointerMap
@@ -33,6 +35,7 @@ static constexpr EnumMap<Id, TrackStatePointer> track_state_map{
     {Id::RESERVED_PLAYING, &reserved_playing_state},
     {Id::PLAYING, &playing_state},
     {Id::OVERDUBBING, &overdubbing_state},
+    {Id::RESERVED_OVERDUBBING, &reseved_overdubbing_state},
 };
 
 TrackStatePointer Get(Id id) { return track_state_map[id]; }

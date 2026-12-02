@@ -2,11 +2,16 @@
 #define TRACK_STATE_POINTER_MAP_HPP
 
 #include "track_state.hpp"
+#include "track_state_id.hpp"
+#include "track_state_action_id.hpp"
+#include "track_state_transition_condition.hpp"
 
 namespace TrackStatePointerMap {
 
 using namespace TrackStateMachine;
 
+// TODO:
+// UI 상태 머신과 용어 일치시키기
 using TrackStatePointer = State*;
 
 TrackStatePointer Get(Id id);
@@ -20,119 +25,243 @@ using namespace TrackStateMachine;
 
 class IdleState : public State {
  public:
-  IdleState()
-      : State(Id::IDLE,
-              // 첫 녹음은 마스터 템포의 기준이 되므로 즉시 시작한다.
-              {
-                  {
-                      ActionId::NONE,
-                      {Id::IDLE, Id::IDLE},
-                  },
-                  {
-                      ActionId::ENTER_RECORD_PLAY,
-                      {Id::RECORDING, Id::RESERVED_RECORDING},
-                  },
-                  {ActionId::ENTER_STOP, {Id::IDLE, Id::IDLE}},
-              }) {}
+  explicit IdleState() : State(Id::IDLE) {
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::ALL_IDLE_TRACK] = Id::RECORDING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] =
+                      Id::RECORDING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] = Id::RECORDING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] =
+                      Id::RESERVED_RECORDING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_RECORDING] = Id::RECORDING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_OVERDUBBING] =
+                      Id::RESERVED_RECORDING;
+
+    transition_map[ActionId::ENTER_STOP][TransitionCondition::ALL_IDLE_TRACK] =
+        Id::IDLE;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] = Id::IDLE;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] = Id::IDLE;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] = Id::IDLE;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_RECORDING] = Id::IDLE;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_OVERDUBBING] = Id::IDLE;
+  }
 
   void OnEnter(Context& context) override {}
 };
 
 class RecordingState : public State {
  public:
-  RecordingState()
-      : State(Id::RECORDING,
-              {
-                  {
-                      ActionId::NONE,
-                      {Id::RECORDING, Id::RECORDING},
-                  },
-                  {
-                      ActionId::ENTER_RECORD_PLAY,
-                      {Id::PLAYING, Id::RESERVED_PLAYING},
-                  },
-                  {ActionId::ENTER_STOP, {Id::STOPPED, Id::RESERVED_STOPPING}},
-              }) {}
+  RecordingState() : State(Id::RECORDING) {
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::ALL_IDLE_TRACK] = Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] =
+                      Id::RESERVED_PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] =
+                      Id::RESERVED_PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] =
+                      Id::RECORDING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_RECORDING] = Id::RECORDING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_OVERDUBBING] =
+                      Id::RECORDING;
+
+    transition_map[ActionId::ENTER_STOP][TransitionCondition::ALL_IDLE_TRACK] =
+        Id::RESERVED_STOPPING;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] =
+                      Id::RESERVED_STOPPING;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] = Id::RECORDING;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] =
+                      Id::RECORDING;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_RECORDING] = Id::RECORDING;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_OVERDUBBING] =
+                      Id::RECORDING;
+  }
 
   void OnEnter(Context& context) override {}
 };
 
 class PlayingState : public State {
  public:
-  PlayingState()
-      : State(Id::PLAYING,
-              {
-                  {
-                      ActionId::NONE,
-                      {Id::PLAYING, Id::PLAYING},
-                  },
-                  {
-                      ActionId::ENTER_RECORD_PLAY,
-                      {Id::OVERDUBBING, Id::OVERDUBBING},
-                  },
-                  {ActionId::ENTER_STOP, {Id::STOPPED, Id::STOPPED}},
-              }) {}
+  PlayingState() : State(Id::PLAYING) {
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::ALL_IDLE_TRACK] = Id::OVERDUBBING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] =
+                      Id::OVERDUBBING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] = Id::OVERDUBBING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] =
+                      Id::RESERVED_OVERDUBBING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_RECORDING] =
+                      Id::RESERVED_OVERDUBBING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_OVERDUBBING] =
+                      Id::OVERDUBBING;
+
+    transition_map[ActionId::ENTER_STOP][TransitionCondition::ALL_IDLE_TRACK] =
+        Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] =
+                      Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] = Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] =
+                      Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_RECORDING] = Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_OVERDUBBING] = Id::STOPPED;
+  }
 
   void OnEnter(Context& context) override {}
 };
 
 class StoppedState : public State {
  public:
-  StoppedState()
-      : State(Id::STOPPED,
-              {
-                  {
-                      ActionId::NONE,
-                      {Id::STOPPED, Id::STOPPED},
-                  },
-                  {
-                      ActionId::ENTER_RECORD_PLAY,
-                      {Id::PLAYING, Id::PLAYING},
-                  },
-                  {ActionId::ENTER_STOP, {Id::STOPPED, Id::STOPPED}},
-                  {ActionId::ENTER_RESET, {Id::IDLE, Id::IDLE}},
-              }) {}
+  StoppedState() : State(Id::STOPPED) {
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::ALL_IDLE_TRACK] = Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] =
+                      Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] = Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] =
+                      Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_RECORDING] = Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_OVERDUBBING] = Id::PLAYING;
+
+    transition_map[ActionId::ENTER_STOP][TransitionCondition::ALL_IDLE_TRACK] =
+        Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] =
+                      Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] = Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] =
+                      Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_RECORDING] = Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_OVERDUBBING] = Id::STOPPED;
+
+    transition_map[ActionId::ENTER_RESET][TransitionCondition::ALL_IDLE_TRACK] =
+        Id::IDLE;
+    transition_map[ActionId::ENTER_RESET]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] = Id::IDLE;
+    transition_map[ActionId::ENTER_RESET]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] = Id::IDLE;
+    transition_map[ActionId::ENTER_RESET]
+                  [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] = Id::IDLE;
+    transition_map[ActionId::ENTER_RESET]
+                  [TransitionCondition::OTHER_TRACK_RECORDING] = Id::IDLE;
+    transition_map[ActionId::ENTER_RESET]
+                  [TransitionCondition::OTHER_TRACK_OVERDUBBING] = Id::IDLE;
+  }
 
   void OnEnter(Context& context) override {}
 };
 
 class OverdubbingState : public State {
  public:
-  OverdubbingState()
-      : State(Id::OVERDUBBING,
-              {
-                  {
-                      ActionId::NONE,
-                      {Id::OVERDUBBING, Id::OVERDUBBING},
-                  },
-                  {
-                      ActionId::ENTER_RECORD_PLAY,
-                      {Id::PLAYING, Id::PLAYING},
-                  },
-                  {ActionId::ENTER_STOP, {Id::STOPPED, Id::STOPPED}},
-              }) {}
+  OverdubbingState() : State(Id::OVERDUBBING) {
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::ALL_IDLE_TRACK] = Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] =
+                      Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] = Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] =
+                      Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_RECORDING] = Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_OVERDUBBING] = Id::PLAYING;
+
+    transition_map[ActionId::ENTER_STOP][TransitionCondition::ALL_IDLE_TRACK] =
+        Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] =
+                      Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] = Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] =
+                      Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_RECORDING] = Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_OVERDUBBING] = Id::STOPPED;
+  }
 
   void OnEnter(Context& context) override {}
 };
 
+/**
+ * IDLE -> RECORDING 상태 전이를 예약함을 나타내는 중간 상태
+ */
 class ReservedRecordingState : public State {
  public:
-  ReservedRecordingState()
-      : State(Id::RESERVED_RECORDING,
-              {
-                  {
-                      ActionId::NONE,
-                      {Id::RESERVED_RECORDING, Id::RESERVED_RECORDING},
-                  },
-                  {
-                      ActionId::ENTER_RECORD_PLAY,
-                      {Id::RECORDING, Id::RESERVED_RECORDING},
-                  },
-                  {
-                      ActionId::ENTER_STOP,
-                      {Id::RESERVED_RECORDING, Id::RESERVED_RECORDING},
-                  },
-              }) {}
+  ReservedRecordingState() : State(Id::RESERVED_RECORDING) {
+    // transition_map[ActionId::ENTER_RECORD_PLAY]
+    //               [TransitionCondition::ALL_IDLE_TRACK] = Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] =
+                      Id::PLAYING;
+    transition_map[ActionId::ENTER_RECORD_PLAY]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] = Id::PLAYING;
+    // transition_map[ActionId::ENTER_RECORD_PLAY]
+    //               [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] =
+    //                   Id::PLAYING;
+    // transition_map[ActionId::ENTER_RECORD_PLAY]
+    //               [TransitionCondition::OTHER_TRACK_RECORDING] = Id::PLAYING;
+    // transition_map[ActionId::ENTER_RECORD_PLAY]
+    //               [TransitionCondition::OTHER_TRACK_OVERDUBBING] = Id::PLAYING;
+
+    transition_map[ActionId::ENTER_STOP][TransitionCondition::ALL_IDLE_TRACK] =
+        Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK] =
+                      Id::STOPPED;
+    transition_map[ActionId::ENTER_STOP]
+                  [TransitionCondition::OTHER_TRACK_PLAYING] = Id::STOPPED;
+    // transition_map[ActionId::ENTER_STOP]
+    //               [TransitionCondition::OTHER_TRACK_FIRST_RECORDING] =
+    //                   Id::STOPPED;
+    // transition_map[ActionId::ENTER_STOP]
+    //               [TransitionCondition::OTHER_TRACK_RECORDING] = Id::STOPPED;
+    // transition_map[ActionId::ENTER_STOP]
+    //               [TransitionCondition::OTHER_TRACK_OVERDUBBING] = Id::STOPPED;
+  }
+  void OnEnter(Context& context) override {}
 };
 
 class ReservedStoppingState : public State {
@@ -142,14 +271,18 @@ class ReservedStoppingState : public State {
               {
                   {
                       ActionId::NONE,
-                      {Id::RESERVED_STOPPING, Id::RESERVED_STOPPING},
+                      {{TransitionCondition::NONE, Id::RESERVED_STOPPING}},
                   },
                   {
                       ActionId::ENTER_RECORD_PLAY,
-                      {Id::STOPPED, Id::RESERVED_PLAYING},
+                      // 기존 예약 도착: Id::NONE
+                      {{TransitionCondition::NONE, Id::RESERVED_PLAYING}},
                   },
-                  {ActionId::ENTER_STOP, {Id::STOPPED, Id::RESERVED_STOPPING}},
+                  // 기존 예약 도착: Id::NONE
+                  {ActionId::ENTER_STOP,
+                   {{TransitionCondition::NONE, Id::STOPPED}}},
               }) {}
+  void OnEnter(Context& context) override {}
 };
 
 class ReservedPlayingState : public State {
@@ -159,14 +292,40 @@ class ReservedPlayingState : public State {
               {
                   {
                       ActionId::NONE,
-                      {Id::RESERVED_PLAYING, Id::RESERVED_PLAYING},
+                      {{TransitionCondition::NONE, Id::RESERVED_PLAYING}},
                   },
                   {
                       ActionId::ENTER_RECORD_PLAY,
-                      {Id::PLAYING, Id::RESERVED_PLAYING},
+                      // 기존 예약 도착: Id::NONE
+                      {{TransitionCondition::NONE, Id::PLAYING}},
                   },
-                  {ActionId::ENTER_STOP, {Id::PLAYING, Id::RESERVED_STOPPING}},
+                  // 기존 예약 도착: Id::NONE
+                  {ActionId::ENTER_STOP,
+                   {{TransitionCondition::NONE, Id::RESERVED_STOPPING}}},
               }) {}
+  void OnEnter(Context& context) override {}
+};
+
+class ReservedOverdubbingState : public State {
+ public:
+  ReservedOverdubbingState()
+      : State(Id::RESERVED_OVERDUBBING,
+              {
+                  {
+                      ActionId::NONE,
+                      {{TransitionCondition::NONE, Id::RESERVED_OVERDUBBING}},
+                  },
+                  {
+                      ActionId::ENTER_RECORD_PLAY,
+                      // 기존 예약 도착: Id::NONE
+                      {{TransitionCondition::NONE, Id::OVERDUBBING}},
+                  },
+                  // 기존 예약 도착: Id::NONE
+                  {ActionId::ENTER_STOP,
+                   {{TransitionCondition::NONE, Id::STOPPED}}},
+              }) {}
+
+  void OnEnter(Context& context) override {}
 };
 
 }  // namespace TrackStateClass
