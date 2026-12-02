@@ -3,11 +3,14 @@ name: app-todos
 description: App/ 소스코드의 TODO 주석을 직접 읽고 docs/TODO_LIST.md 목록을 생성하거나 갱신한다. App TODO 수집이나 해당 문서 갱신을 요청할 때 사용한다.
 metadata:
   title: App TODO 목록 수집
-  version: 0.1.0
+  version: 0.1.1
   change_history:
     - date: 2026-12-02
       version: 0.1.0
       summary: App 소스 TODO를 직접 수집하는 절차와 목록 문서 형식을 정의함
+    - date: 2026-12-02
+      version: 0.1.1
+      summary: TODO 개요를 괄호로 감싸지 않도록 출력 예시와 지침을 통일함
 ---
 
 # App TODO 목록 수집
@@ -31,10 +34,10 @@ metadata:
 last_modified: YYYY-MM-DD
 ---
 
-- (초기화 실패 시 로그 남기기) ([App/drivers/example.cpp:42](../App/drivers/example.cpp#L42))
+- 초기화 실패 시 로그 남기기 ([App/drivers/example.cpp:42](../App/drivers/example.cpp#L42))
 ```
 
-- frontmatter 이후에는 `- (TODO 개요) ([파일경로:줄번호](경로))` 형식의 리스트만 작성한다. 제목, 통계, 체크박스, 분류 섹션을 넣지 않는다. TODO 개요를 괄호로 감싼다.
+- frontmatter 이후에는 `- TODO 개요 ([파일경로:줄번호](경로))` 형식의 리스트만 작성한다. 제목, 통계, 체크박스, 분류 섹션을 넣지 않는다. TODO 개요를 괄호로 감싸지 않는다.
 - 링크 표시는 저장소 기준 경로와 `TODO:`가 있는 실제 줄 번호다. 링크 대상은 문서 위치 기준 상대 경로인 `../App/...#L줄번호`다. Markdown 특수문자가 있으면 표시와 링크 경로를 적절히 이스케이프한다.
 - 항목이 없으면 frontmatter만 남긴다. 목록이 동일하면 파일과 날짜를 변경하지 않는다. 최초 생성 또는 목록 변경 시 실제 작업 날짜를 `YYYY-MM-DD`로 기록한다.
 - 작성 후 diff와 원본을 대조하여 누락·중복, 줄 번호, 상대 링크, 형식을 확인한다. 미추적 신규 문서도 내용을 확인한다. 응답에는 문서 링크와 수집 개수를 짧게 알린다.
