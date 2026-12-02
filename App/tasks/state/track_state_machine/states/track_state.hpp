@@ -6,8 +6,8 @@
 
 #include "enum_map.hpp"
 #include "id.h"
-#include "track_state_id.hpp"
 #include "track_state_action_id.hpp"
+#include "track_state_id.hpp"
 #include "track_state_machine_context.hpp"
 #include "track_state_transition_condition.hpp"
 
@@ -19,9 +19,6 @@ using TransitionMap = EnumMap<ActionId, TransitionConditionMap>;
 
 class State {
  protected:
-  explicit State(Id id)
-      : id(id) {}
-
   explicit State(Id id, const TransitionMap& transition_map)
       : id(id), transition_map(transition_map) {}
 
@@ -30,18 +27,17 @@ class State {
       : State(id, TransitionMap{transition_entries}) {}
 
  public:
-  const Id GetNextStateIdFrom(
-      ActionId action_id, TransitionCondition transition_condition) const {
+  const Id GetNextStateIdFrom(ActionId action_id,
+                              TransitionCondition transition_condition) const {
     return transition_map[action_id][transition_condition];
   }
 
   virtual void OnEnter(Context& context) {}
   const Id GetId() { return id; }
 
- protected:
-  TransitionMap transition_map;
  private:
   const Id id;
+  const TransitionMap transition_map;
 };
 
 }  // namespace TrackStateMachine
