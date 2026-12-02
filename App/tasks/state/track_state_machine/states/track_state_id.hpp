@@ -16,6 +16,7 @@ enum class Id : std::uint8_t {
   STOPPED,
   RESERVED_PLAYING,
   PLAYING,
+  RESERVED_OVERDUBBING,
   OVERDUBBING,
   COUNT,
 };

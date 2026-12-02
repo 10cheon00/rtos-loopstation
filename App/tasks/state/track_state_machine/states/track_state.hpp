@@ -5,18 +5,11 @@
 
 #include "enum_map.hpp"
 #include "id.h"
+#include "track_state_action_id.hpp"
 #include "track_state_id.hpp"
 #include "track_state_machine_context.hpp"
 
 namespace TrackStateMachine {
-
-enum class ActionId : std::uint8_t {
-  NONE = ID_NONE,
-  ENTER_RECORD_PLAY,
-  ENTER_STOP,
-  ENTER_RESET,
-  COUNT,
-};
 
 struct TransitionIdPair {
   Id direct_transition_id;
