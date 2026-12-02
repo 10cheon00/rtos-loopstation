@@ -1,6 +1,6 @@
 ---
 title: Repository Instructions
-version: 1.0.0
+version: 1.1.0
 change_history:
   - date: 2026-07-08
     version: 0.1.0
@@ -17,6 +17,9 @@ change_history:
   - date: 2026-12-02
     version: 1.0.0
     summary: 문서 자동화 훅 3개 삭제에 따라 자동 실행 운영 규칙을 제거함
+  - date: 2026-12-02
+    version: 1.1.0
+    summary: TODO 목록의 마지막 수정 날짜 예외와 스킬 문서 메타데이터 규칙을 추가함
 ---
 
 # Repository Instructions
@@ -24,6 +27,10 @@ change_history:
 ## Documentation Change History
 
 Apply this rule only when a request changes Markdown documentation and the change is actually reflected in one or more `.md` files.
+
+`docs/TODO_LIST.md` is exempt from the frontmatter version and change-history rules below. Its frontmatter contains only `last_modified: YYYY-MM-DD`; set it on creation and update it only when the TODO list changes. Do not add `title`, `version`, or `change_history` to that file. Its collection and output rules are maintained in `.agents/skills/app-todos/SKILL.md`.
+
+For `SKILL.md` files, store the documentation `title`, `version`, and `change_history` under `metadata` so that the skill frontmatter remains compatible with Codex.
 
 Before finishing a documentation edit:
 
