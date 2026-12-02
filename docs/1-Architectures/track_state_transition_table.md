@@ -1,6 +1,6 @@
 ---
 title: 트랙 간 녹음 및 오버더빙 전이표
-version: 0.5.0
+version: 0.5.1
 change_history:
   - date: 2026-11-29
     version: 0.1.0
@@ -44,15 +44,16 @@ change_history:
   - date: 2026-12-02
     version: 0.5.0
     summary: 트랙 간 부가 전이와 예약 상태 입력 규칙을 보완하고 표 설명을 재구성함
+  - date: 2026-12-02
+    version: 0.5.1
+    summary: 아키텍처 폴더로 문서를 이동하고 전이표 개요와 중복 설명을 정리함
 ---
 
-# 트랙 간 녹음 및 오버더빙 전이표
+# 개요
 
-내 트랙의 현재 상태와 입력 이벤트로 행을 선택한다. 다른 트랙 중 `RECORDING` 또는 `OVERDUBBING` 상태인 트랙이 있으면 해당 열을 사용한다. 그 외에는 `PLAYING` 상태인 다른 트랙이 있는지에 따라 열을 선택한다. 모두 해당하지 않으면 다른 트랙이 모두 `IDLE`인 `초기 상태(ALL_IDLE)`와, 다른 트랙이 `IDLE` 또는 `STOPPED`이며 `STOPPED`가 하나 이상 있는 `활성 트랙 없음(ALL_IDLE_OR_STOPPED)`을 구분한다. 두 조건이 겹치지 않도록 `ALL_IDLE`을 먼저 판정한다.
+내 트랙의 현재 상태, 입력 이벤트, 다른 트랙들의 상태를 조건으로 다음 전이 상태를 결정한다.
 
-`초기 상태` 열의 녹음 종료 셀은 마스터 BPM을 정하는 최초 녹음을 기준으로 한다. 다른 트랙이 모두 `IDLE`이라는 사실만으로 내 녹음이 최초 녹음인지 확정할 수는 없으므로, 구현에서는 최초 녹음 여부와 녹음 시작 시의 종료 예약 조건도 함께 보관한다. 기존 BPM을 따르는 후속 녹음은 다른 트랙이 모두 `IDLE`이어도 아래 박자 기준과 녹음 종료 규칙에 따라 예약한다.
-
-## 내 트랙의 도착 상태
+# 다음 전이 상태 표
 
 <table border="1" style="border-collapse: collapse; border: 1px solid #4a4a4a;">
   <thead>
@@ -243,10 +244,6 @@ change_history:
   - `^(상태)`: 해당 조건의 다른 트랙을 지정한 상태로 전이한다. 예를 들어 `^PLAYING`은 다른 트랙을 `PLAYING`으로 전이한다.
   - `^*BPM`: 다른 트랙의 녹음 길이에 따라 마스터 BPM을 계산한다.
 - `IDLE`에서 `ENTER_RECORD_PLAY` 입력 시 다른 트랙이 `PLAYING`이면 내 트랙은 `RESERVED_RECORDING`으로 전이한다.
-- `IDLE`에서 다른 트랙이 최초 녹음 중일 때 `ENTER_RECORD_PLAY` 입력을 받으면, 다른 트랙의 녹음을 즉시 종료하고 `PLAYING`으로 전이하며 그 녹음 길이로 BPM을 계산한 뒤 내 트랙을 즉시 `RECORDING`으로 전이한다.
-- `IDLE`에서 다른 트랙이 오버더빙 중일 때 `ENTER_RECORD_PLAY` 입력을 받으면, 다른 트랙의 오버더빙을 즉시 종료하고 `PLAYING`으로 전이하며 내 트랙은 `RESERVED_RECORDING`으로 전이한다.
-- 내 트랙이 `PLAYING`이면 이미 녹음된 트랙이 존재하므로 `OTHER_TRACK_FIRST_RECORDING`은 성립하지 않는다. 해당 열의 모든 입력 셀을 `-`로 표시한다.
-- `PLAYING`에서 다른 트랙이 녹음 중일 때 `ENTER_RECORD_PLAY` 입력을 받으면, 내 트랙은 `RESERVED_OVERDUBBING`, 다른 트랙은 `RECORDING`에서 `RESERVED_PLAYING`으로 전이한다. 같은 루프 퀀트 만료 처리에서 다른 트랙의 녹음을 먼저 종료한 뒤 내 트랙의 오버더빙을 시작한다.
 - 회색 배경은 현재 상태가 `RESERVED_*`인(루프 퀀트가 진행중임을 의미) 행을 나타낸다.
 - 노란색 배경은 전이 시 루프 퀀트가 발생함을 나타낸다.
 - `RESERVED_*`는 루프 퀀트가 진행중 상태이며, 만료 시 도착 상태는 HandleLoopQuantizationEvent 표를 따른다.
