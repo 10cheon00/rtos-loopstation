@@ -1,6 +1,6 @@
 ---
 title: 트랙 간 녹음 및 오버더빙 전이표
-version: 0.4.4
+version: 0.5.0
 change_history:
   - date: 2026-11-29
     version: 0.1.0
@@ -41,6 +41,9 @@ change_history:
   - date: 2026-12-02
     version: 0.4.4
     summary: 녹음 종료 전이 셀의 중복 L.Q. 표기와 약어 설명을 제거함
+  - date: 2026-12-02
+    version: 0.5.0
+    summary: 트랙 간 부가 전이와 예약 상태 입력 규칙을 보완하고 표 설명을 재구성함
 ---
 
 # 트랙 간 녹음 및 오버더빙 전이표
@@ -58,47 +61,49 @@ change_history:
       <th scope="col" style="border: 1px solid #4a4a4a;">입력 이벤트</th>
       <th scope="col" style="border: 1px solid #4a4a4a;">초기 상태<br><code>ALL_IDLE</code></th>
       <th scope="col" style="border: 1px solid #4a4a4a;">활성 트랙 없음<br><code>ALL_IDLE_OR_STOPPED</code></th>
-      <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 <code>PLAYING</code></th>
-      <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 <code>RECORDING</code> 최초 녹음중</th>
-      <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 <code>RECORDING</code> 후속 녹음중</th>
-      <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 <code>OVERDUBBING</code></th>
+      <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 재생중<br><code>OTHER_TRACK_PLAYING</code></th>
+      <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 최초 녹음중<br> <code>OTHER_TRACK_FIRST_RECORDING</code></th>
+      <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 녹음중<br><code>OTHER_TRACK_RECORDING</code></th>
+      <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 오버더빙 중<br><code>OTHER_TRACK_OVERDUBBING</code></th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th scope="rowgroup" rowspan="2" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>IDLE</code></th>
+      <th scope="rowgroup" rowspan="2" valign="middle" style="border: 1px solid #4a4a4a;"><code>IDLE</code></th>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_RECORD_PLAY</code></th>
-      <td align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code> 즉시</td>
-      <td align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code><br><code>*RESET TEMPO</code></td>
-      <td colspan="2" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code> 즉시</td>
-      <td colspan="2" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_RECORDING</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code> </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code><br><code>*RESET BEATS</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_RECORDING</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code><br><code>^PLAYING</code><br><code>^*BPM</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_RECORDING</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_RECORDING</code><br><code>^PLAYING</code></td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_STOP</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>IDLE</code> 유지</td>
+      <td colspan="6" valign="middle" style="border: 1px solid #4a4a4a;"><code>IDLE</code> </td>
     </tr>
   </tbody>
   <tbody>
     <tr>
-      <th scope="rowgroup" rowspan="3" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_RECORDING</code></th>
+      <th scope="rowgroup" rowspan="3" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_RECORDING</code></th>
       <th scope="row" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>ENTER_RECORD_PLAY</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td colspan="6" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_RECORDING</code></td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>ENTER_STOP</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td colspan="6" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>STOPPED</code></td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code style="color: #af00db;">HandleLoopQuantizationEvent</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RECORDING</code></td>
+      <td colspan="6" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RECORDING</code></td>
     </tr>
   </tbody>
   <tbody>
     <tr>
-      <th scope="rowgroup" rowspan="2" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code></th>
+      <th scope="rowgroup" rowspan="2" valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code></th>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_RECORD_PLAY</code></th>
-      <td align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code> 즉시<br><code>*BPM</code></td>
-      <td align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_PLAYING</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code> <br><code>*BPM</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_PLAYING</code></td>
       <td style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_PLAYING</code></td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
@@ -106,8 +111,8 @@ change_history:
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_STOP</code></th>
-      <td align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code> 즉시<br><code>*BPM</code></td>
-      <td align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_STOPPING</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code> <br><code>*BPM</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_STOPPING</code></td>
       <td style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_STOPPING</code></td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
@@ -116,89 +121,110 @@ change_history:
   </tbody>
   <tbody>
     <tr>
-      <th scope="rowgroup" rowspan="3" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_PLAYING</code></th>
+      <th scope="rowgroup" rowspan="3" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_PLAYING</code></th>
       <th scope="row" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>ENTER_RECORD_PLAY</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td colspan="3" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_PLAYING</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>ENTER_STOP</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td colspan="3" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_STOPPING</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code style="color: #af00db;">HandleLoopQuantizationEvent</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>PLAYING</code></td>
+      <td colspan="3" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>PLAYING</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
     </tr>
   </tbody>
   <tbody>
     <tr>
-      <th scope="rowgroup" rowspan="3" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_STOPPING</code></th>
+      <th scope="rowgroup" rowspan="3" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_STOPPING</code></th>
       <th scope="row" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>ENTER_RECORD_PLAY</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td colspan="3" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_PLAYING</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>ENTER_STOP</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td colspan="3" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_STOPPING</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code style="color: #af00db;">HandleLoopQuantizationEvent</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>STOPPED</code></td>
+      <td colspan="3" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>STOPPED</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
     </tr>
   </tbody>
   <tbody>
     <tr>
-      <th scope="rowgroup" rowspan="2" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code></th>
+      <th scope="rowgroup" rowspan="2" valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code></th>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_RECORD_PLAY</code></th>
-      <td colspan="3" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>OVERDUBBING</code> 즉시</td>
-      <td colspan="2" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_OVERDUBBING</code></td>
-      <td style="border: 1px solid #4a4a4a;"><code>OVERDUBBING</code> 즉시</td>
+      <td colspan="3" valign="middle" style="border: 1px solid #4a4a4a;"><code>OVERDUBBING</code> </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a;"> - </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_OVERDUBBING</code><br><code>^RESERVED_PLAYING</code></td>
+      <td style="border: 1px solid #4a4a4a;"><code>OVERDUBBING</code> </td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_STOP</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code> 즉시</td>
+      <td colspan="3" valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code> </td>
+      <td valign="middle" style="border: 1px solid #4a4a4a;"> - </td>
+      <td colspan="2" valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code> </td>
     </tr>
   </tbody>
   <tbody>
     <tr>
-      <th scope="rowgroup" rowspan="3" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_OVERDUBBING</code></th>
+      <th scope="rowgroup" rowspan="3" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_OVERDUBBING</code></th>
       <th scope="row" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>ENTER_RECORD_PLAY</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td colspan="6" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_OVERDUBBING</code></td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>ENTER_STOP</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"> - </td>
+      <td colspan="6" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>RESERVED_PLAYING</code></td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code style="color: #af00db;">HandleLoopQuantizationEvent</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>OVERDUBBING</code></td>
+      <td colspan="6" valign="middle" style="border: 1px solid #4a4a4a; background-color: #eeeeee;"><code>OVERDUBBING</code></td>
     </tr>
   </tbody>
   <tbody>
     <tr>
-      <th scope="rowgroup" rowspan="3" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code></th>
+      <th scope="rowgroup" rowspan="3" valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code></th>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_RECORD_PLAY</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code> 즉시</td>
+      <td colspan="6" valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code> </td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_STOP</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code> 유지</td>
+      <td colspan="6" valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code> </td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_RESET</code></th>
-      <td colspan="6" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>IDLE</code> 즉시</td>
+      <td colspan="6" valign="middle" style="border: 1px solid #4a4a4a;"><code>IDLE</code> </td>
     </tr>
   </tbody>
   <tbody>
     <tr>
-      <th scope="rowgroup" rowspan="2" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>OVERDUBBING</code></th>
+      <th scope="rowgroup" rowspan="2" valign="middle" style="border: 1px solid #4a4a4a;"><code>OVERDUBBING</code></th>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_RECORD_PLAY</code></th>
-      <td colspan="3" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code> 즉시</td>
+      <td colspan="3" valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code> </td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_STOP</code></th>
-      <td colspan="3" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code> 즉시</td>
+      <td colspan="3" valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code> </td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
@@ -206,102 +232,37 @@ change_history:
   </tbody>
 </table>
 
-표의 부가 처리 표기는 다음과 같다.
+## 표 설명
 
-- `*BPM`: 해당 전이에서 마스터 BPM을 계산한다.
-- `*RESET TEMPO`: 즉시 녹음을 시작하며 `last_beat_ticks`를 현재 틱으로 초기화한다.
+- 트랙의 모든 상태는 위 전이 표를 따라 전이한다.
+- 내 트랙의 현재 상태와 전이 조건에 따라 결정된 다음 상태로 즉시 전이한다.
+- 전이 시 추가로 해야하는 작업들은 `*`을 붙여 표시한다. 관련된 항목들은 다음과 같다.
+  - `*BPM`: 해당 전이에서 마스터 BPM을 계산한다.
+  - `*RESET BEATS`: 해당 전이에서 `last_beat_ticks`를 현재 틱으로 초기화한다.
+- 다른 트랙에 대한 추가 처리는 `^`를 붙여 표시한다.
+  - `^(상태)`: 해당 조건의 다른 트랙을 지정한 상태로 전이한다. 예를 들어 `^PLAYING`은 다른 트랙을 `PLAYING`으로 전이한다.
+  - `^*BPM`: 다른 트랙의 녹음 길이에 따라 마스터 BPM을 계산한다.
+- `IDLE`에서 `ENTER_RECORD_PLAY` 입력 시 다른 트랙이 `PLAYING`이면 내 트랙은 `RESERVED_RECORDING`으로 전이한다.
+- `IDLE`에서 다른 트랙이 최초 녹음 중일 때 `ENTER_RECORD_PLAY` 입력을 받으면, 다른 트랙의 녹음을 즉시 종료하고 `PLAYING`으로 전이하며 그 녹음 길이로 BPM을 계산한 뒤 내 트랙을 즉시 `RECORDING`으로 전이한다.
+- `IDLE`에서 다른 트랙이 오버더빙 중일 때 `ENTER_RECORD_PLAY` 입력을 받으면, 다른 트랙의 오버더빙을 즉시 종료하고 `PLAYING`으로 전이하며 내 트랙은 `RESERVED_RECORDING`으로 전이한다.
+- 내 트랙이 `PLAYING`이면 이미 녹음된 트랙이 존재하므로 `OTHER_TRACK_FIRST_RECORDING`은 성립하지 않는다. 해당 열의 모든 입력 셀을 `-`로 표시한다.
+- `PLAYING`에서 다른 트랙이 녹음 중일 때 `ENTER_RECORD_PLAY` 입력을 받으면, 내 트랙은 `RESERVED_OVERDUBBING`, 다른 트랙은 `RECORDING`에서 `RESERVED_PLAYING`으로 전이한다. 같은 루프 퀀트 만료 처리에서 다른 트랙의 녹음을 먼저 종료한 뒤 내 트랙의 오버더빙을 시작한다.
+- 회색 배경은 현재 상태가 `RESERVED_*`인(루프 퀀트가 진행중임을 의미) 행을 나타낸다.
+- 노란색 배경은 전이 시 루프 퀀트가 발생함을 나타낸다.
+- `RESERVED_*`는 루프 퀀트가 진행중 상태이며, 만료 시 도착 상태는 HandleLoopQuantizationEvent 표를 따른다.
+`HandleLoopQuantizationEvent` 행은 RTOS 소프트웨어 타이머가 울렸을 때를 의미하며 진행중인 루프 퀀트가 종료되는 전이가 발생한다.
+- `-`는 한 번에 한 트랙만 녹음 또는 오버더빙한다는 규칙에 의해 발생할 수 없는 상황이다.
 
-`HandleLoopQuantizationEvent` 행은 유효한 루프 퀀트 예약이 만료될 때의 전이를 나타낸다. 해당 행은 박자 경계에서 처리하므로 도착 상태만 표시한다.
+## `HandleLoopQuantizationEvent`
 
-회색 배경은 현재 상태가 `RESERVED_*`인 행을 나타낸다. 노란색 배경은 루프 퀀트 예약이 필요한 전이 또는 종료 예약 처리를 뜻한다. 녹음 종료 예약이 필요한 셀에서는 종료 요청 시 `RESERVED_PLAYING` 또는 `RESERVED_STOPPING`에 진입하고, 예약 만료 시 각각 `PLAYING` 또는 `STOPPED`로 전이한다. 녹음 시작 시 박자 기준을 초기화했더라도 시작 자체는 즉시 수행하며, 그 기준을 녹음 종료 예약에 사용한다.
-
-`RESERVED_*`는 루프 퀀트 예약 시 진입하는 상태이며, 만료 시 도착 상태는 아래 예약 만료 표를 따른다. 예약 상태 행의 `HandleLoopQuantizationEvent`는 유효한 예약에만 적용한다. 예약 중 `ENTER_RECORD_PLAY` 또는 `ENTER_STOP` 재입력 시의 취소·변경·즉시 전이 규칙은 아직 정의하지 않았으므로 해당 셀은 `-`로 표시한다. `박자 경계`는 해당 경계에서 적용하는 전이를 뜻한다. `-`는 도착 상태가 정해지지 않았거나 한 번에 한 트랙만 녹음 또는 오버더빙한다는 규칙에서 성립하지 않는 조합이다.
-
-## 교대 시 다른 트랙의 도착 상태
-
-교대는 내 트랙에서 `IDLE → RECORDING` 또는 `PLAYING → OVERDUBBING`을 요청할 때 발생한다. 같은 박자에 두 전이가 예약되면 상태 관리 태스크는 한 만료 이벤트에서 다른 트랙을 먼저 종료하고 내 트랙을 시작한다. 즉시 교대에서도 같은 순서를 따른다.
+루프 퀀트가 종료될 때 현재 트랙의 상태에 따라 다음 상태가 결정되며, 아래 표처럼 무조건
+한 상태로 전이한다.
 
 <table border="1" style="border-collapse: collapse; border: 1px solid #4a4a4a;">
   <thead>
     <tr>
       <th scope="col" style="border: 1px solid #4a4a4a;">내 트랙 현재 상태</th>
-      <th scope="col" style="border: 1px solid #4a4a4a;">내 트랙 최종 상태</th>
-      <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 현재 상태</th>
-      <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 도착 상태</th>
-      <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 전이 시점</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th scope="rowgroup" rowspan="3" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>IDLE</code></th>
-      <td rowspan="3" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code></td>
-      <th scope="row" style="border: 1px solid #4a4a4a;"><code>RECORDING</code> 최초 녹음</th>
-      <td style="border: 1px solid #4a4a4a;"> - </td>
-      <td style="border: 1px solid #4a4a4a;">즉시 종료</td>
-    </tr>
-    <tr>
-      <th scope="row" style="border: 1px solid #4a4a4a;"><code>RECORDING</code> 후속 녹음</th>
-      <td style="border: 1px solid #4a4a4a;"> - </td>
-      <td style="border: 1px solid #4a4a4a; background-color: #fff2cc;">박자 경계에서 종료</td>
-    </tr>
-    <tr>
-      <th scope="row" style="border: 1px solid #4a4a4a;"><code>OVERDUBBING</code></th>
-      <td style="border: 1px solid #4a4a4a;"><code>PLAYING</code></td>
-      <td style="border: 1px solid #4a4a4a;">즉시</td>
-    </tr>
-  </tbody>
-  <tbody>
-    <tr>
-      <th scope="rowgroup" rowspan="2" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code></th>
-      <td rowspan="2" align="center" valign="middle" style="border: 1px solid #4a4a4a;"><code>OVERDUBBING</code></td>
-      <th scope="row" style="border: 1px solid #4a4a4a;"><code>RECORDING</code></th>
-      <td style="border: 1px solid #4a4a4a;"> - </td>
-      <td style="border: 1px solid #4a4a4a; background-color: #fff2cc;">박자 경계에서 종료</td>
-    </tr>
-    <tr>
-      <th scope="row" style="border: 1px solid #4a4a4a;"><code>OVERDUBBING</code></th>
-      <td style="border: 1px solid #4a4a4a;"> - </td>
-      <td style="border: 1px solid #4a4a4a;">즉시 종료</td>
-    </tr>
-  </tbody>
-</table>
-
-## 박자 기준과 녹음 종료
-
-<table border="1" style="border-collapse: collapse; border: 1px solid #4a4a4a;">
-  <thead>
-    <tr>
-      <th scope="col" style="border: 1px solid #4a4a4a;">조건</th>
-      <th scope="col" style="border: 1px solid #4a4a4a;">처리</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td style="border: 1px solid #4a4a4a;">녹음된 트랙이 있고 재생 중인 트랙이 없는 상태에서 후속 녹음 시작<br>표의 <code>ALL_IDLE_OR_STOPPED</code>에 해당하며, 다른 트랙이 모두 <code>IDLE</code>인 후속 녹음도 포함</td>
-      <td style="border: 1px solid #4a4a4a;"><code>last_beat_ticks</code>를 현재 틱으로 초기화한다.</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid #4a4a4a;">위 조건에서 시작한 녹음의 종료 요청</td>
-      <td style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>ENTER_RECORD_PLAY</code>는 <code>RESERVED_PLAYING</code>, <code>ENTER_STOP</code>은 <code>RESERVED_STOPPING</code>으로 전이하고 박자 경계에 종료를 예약한다.</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid #4a4a4a;">최초 녹음 종료</td>
-      <td style="border: 1px solid #4a4a4a;">즉시 종료하고 마스터 BPM을 계산한다. <code>ENTER_RECORD_PLAY</code>는 <code>PLAYING</code>, <code>ENTER_STOP</code>은 <code>STOPPED</code>로 전이한다.</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid #4a4a4a;">내 녹음 종료 요청이 위 종료 예약 조건에 해당하지 않고 재생 중인 다른 트랙도 없음</td>
-      <td style="border: 1px solid #4a4a4a;">내 트랙을 표의 도착 상태로 즉시 전이한다.</td>
-    </tr>
-  </tbody>
-</table>
-
-## HandleLoopQuantizationEvent
-
-<table border="1" style="border-collapse: collapse; border: 1px solid #4a4a4a;">
-  <thead>
-    <tr>
-      <th scope="col" style="border: 1px solid #4a4a4a;">내 트랙 현재 상태</th>
-      <th scope="col" style="border: 1px solid #4a4a4a;">유효한 예약의 만료 시 도착 상태</th>
+      <th scope="col" style="border: 1px solid #4a4a4a;">전이 후 다음 상태</th>
     </tr>
   </thead>
   <tbody>
