@@ -26,8 +26,6 @@ typedef struct {
 } AdcConversionPayload;
 
 typedef struct {
-  uint8_t track_index;
-  RtosEnumValue rtos_enum_value_action_id;
 } LoopQuantizationPayload;
 
 typedef struct {

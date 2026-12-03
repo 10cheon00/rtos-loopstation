@@ -19,9 +19,7 @@ last_modified: 2026-12-03
 - 버튼 입력 이벤트를 디바운싱하여 잘못된 입력 전달을 방지하기 ([App/tasks/input/input_task.cpp:156](../App/tasks/input/input_task.cpp#L156))
 - 단순 스냅샷 생성 함수들을 하위 모듈 파일로 이동하기 ([App/tasks/state/state_task.cpp:80](../App/tasks/state/state_task.cpp#L80))
 - 인자 검사 후 context 초기화 로직을 context로 이동하기 ([App/tasks/state/state_task.cpp:106](../App/tasks/state/state_task.cpp#L106))
-- 정지 버튼을 길게 누르면 트랙을 초기화하도록 처리하기 ([App/tasks/state/state_task.cpp:262](../App/tasks/state/state_task.cpp#L262))
-- 0.25초보다 짧은 트랙의 BPM 계산 문제를 녹음 상태 전이 시 검사하기 ([App/tasks/state/state_task.cpp:450](../App/tasks/state/state_task.cpp#L450))
-- last_beat_ticks를 계산하는 구조 설계하기 ([App/tasks/state/state_task.cpp:488](../App/tasks/state/state_task.cpp#L488))
+- 0.25초보다 짧은 트랙의 BPM 계산 문제를 녹음 상태 전이 시 검사하기 ([App/tasks/state/state_task.cpp:445](../App/tasks/state/state_task.cpp#L445))
 - Id::NONE 상태를 nullptr 대신 더미 상태로 관리하기 ([App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp:329](../App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp#L329))
 - UI 상태 머신과 용어 일치시키기 ([App/tasks/state/track_state_machine/configs/track_state_pointer_map.hpp:13](../App/tasks/state/track_state_machine/configs/track_state_pointer_map.hpp#L13))
 - 전이되지 않은 경우의 예외 처리 구현하기 ([App/tasks/state/track_state_machine/track_state_machine.hpp:33](../App/tasks/state/track_state_machine/track_state_machine.hpp#L33))
@@ -29,5 +27,7 @@ last_modified: 2026-12-03
 
 ## 완료
 
+- 정지 버튼을 길게 누르면 트랙을 초기화하도록 처리하기 ([App/tasks/state/state_task.cpp:262](../App/tasks/state/state_task.cpp#L262))
+- last_beat_ticks를 계산하는 구조 설계하기 ([App/tasks/state/state_task.cpp:488](../App/tasks/state/state_task.cpp#L488))
 - 미작성 조건의 전이 규칙을 확정한 뒤 ENTER_RECORD_PLAY 전이 맵에 추가하기 ([App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp:134](../App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp#L134))
 - 미작성 조건의 전이 규칙을 확정한 뒤 ENTER_STOP 전이 맵에 추가하기 ([App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp:145](../App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp#L145))

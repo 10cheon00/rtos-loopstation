@@ -1,6 +1,6 @@
 ---
 title: 트랙 간 녹음 및 오버더빙 전이표
-version: 0.6.0
+version: 0.7.0
 change_history:
   - date: 2026-11-29
     version: 0.1.0
@@ -50,6 +50,9 @@ change_history:
   - date: 2026-12-03
     version: 0.6.0
     summary: 실제 전이 맵에 맞춰 도착 상태와 불가능 조건을 수정하고 초기화 입력 행을 추가함
+  - date: 2026-12-03
+    version: 0.7.0
+    summary: 정지 트랙 재생 시작 시 비활성 조건에만 박자 기준을 초기화하도록 명시함
 ---
 
 # 개요
@@ -75,8 +78,8 @@ change_history:
     <tr>
       <th scope="rowgroup" rowspan="3" valign="middle" style="border: 1px solid #4a4a4a;"><code>IDLE</code></th>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_RECORD_PLAY</code></th>
-      <td valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code> </td>
-      <td valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code><br><code>*RESET BEATS</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code><br><code>*RESET_BEATS</code></td>
+      <td valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code><br><code>*RESET_BEATS</code></td>
       <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_RECORDING</code></td>
       <td valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code><br><code>^PLAYING</code><br><code>^*BPM</code></td>
       <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_RECORDING</code></td>
@@ -247,7 +250,8 @@ change_history:
     <tr>
       <th scope="rowgroup" rowspan="3" valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code></th>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_RECORD_PLAY</code></th>
-      <td colspan="6" valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code> </td>
+      <td colspan="2" valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code><br><code>*RESET_BEATS</code></td>
+      <td colspan="4" valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code> </td>
     </tr>
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_STOP</code></th>
@@ -287,7 +291,7 @@ change_history:
 - 내 트랙의 현재 상태와 전이 조건에 따라 결정된 다음 상태로 즉시 전이한다.
 - 전이 시 추가로 해야하는 작업들은 `*`을 붙여 표시한다. 관련된 항목들은 다음과 같다.
   - `*BPM`: 해당 전이에서 마스터 BPM을 계산한다.
-  - `*RESET BEATS`: 해당 전이에서 `last_beat_ticks`를 현재 틱으로 초기화한다.
+  - `*RESET_BEATS`: 해당 전이에서 `beats_start_ticks`를 현재 틱으로 초기화한다.
 - 다른 트랙에 대한 추가 처리는 `^`를 붙여 표시한다.
   - `^(상태)`: 해당 조건의 다른 트랙을 지정한 상태로 전이한다. 예를 들어 `^PLAYING`은 다른 트랙을 `PLAYING`으로 전이한다.
   - `^*BPM`: 다른 트랙의 녹음 길이에 따라 마스터 BPM을 계산한다.

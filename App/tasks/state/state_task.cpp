@@ -60,7 +60,7 @@ static void TryTransitionUiStateMachine(ButtonId id);
 static void DispatchButtonEventToTrackStateMachine(ButtonEvent& event);
 static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
     const TrackEntry& my_track_entry);
-static void TryTransitionTrackStateMachine(
+static void TransitionTrackStateMachine(
     TrackEntry& track_entry, TrackStateMachine::ActionId action_id,
     TrackStateMachine::TransitionCondition transition_condition);
 static void TransitionRecordingOrOverdubbingTrackTo(
@@ -117,11 +117,7 @@ void StateTask_LoopQuantizationTimerCallback(void* argument) {
   RtosMessage_StateEvent event = {
       .rtos_enum_value_state_event_type =
           Utils::ToRtosEnumValue(StateEventType::LOOP_QUANTIZATION),
-      .payload = {.loop_quantization = {
-                      .track_index = context.loop_quantization.track_index,
-                      .rtos_enum_value_action_id = Utils::ToRtosEnumValue(
-                          context.loop_quantization.action_id),
-                  }}};
+      .payload = {.loop_quantization = {}}};
   BaseType_t higherPriorityTaskWoken = pdFALSE;
   xQueueSendFromISR((QueueHandle_t)context.state_event_queue, &event,
                     &higherPriorityTaskWoken);
@@ -140,9 +136,14 @@ void StateTask_Init(void* argument) {
   context.display_snapshot_mailbox = params->display_snapshot_mailbox;
   context.audio_event_snapshot_mailbox = params->audio_event_snapshot_mailbox;
   context.loop_quantization = {
-      .track_index = UINT8_MAX,
-      .action_id = TrackStateMachine::ActionId::NONE,
       .timer = params->loop_quantization_timer,
+  };
+  context.system = {
+      .beats_start_ticks = 0,
+  };
+  context.master_bpm = {
+      .start_recording_ticks = 0,
+      .bpm = 0,
   };
 
   MakeEmptyDisplaySnapshot(context.last_display_snapshot);
@@ -213,11 +214,7 @@ TaskStatus ParseStateEvent(RtosMessage_StateEvent& state_event,
         .adc_value = state_event.payload.adc_conversion.adc_value,
     };
   } else if (type == StateEventType::LOOP_QUANTIZATION) {
-    state_event_variant = (LoopQuantizationEvent){
-        .track_index = state_event.payload.loop_quantization.track_index,
-        .action_id = Utils::FromRtosEnumValue<TrackStateMachine::ActionId>(
-            state_event.payload.loop_quantization.rtos_enum_value_action_id),
-    };
+    state_event_variant = (LoopQuantizationEvent){};
   } else {
     return TASK_STATUS_ERROR;
   }
@@ -259,11 +256,9 @@ static void HandleButtonEvent(ButtonEvent& event) {
   } else if (IsButtonHoldEventOrDoubleTapEvent(event)) {
     for (auto& entry : context.track_entry) {
       if (event.id == entry.track_button_id_set.stop_id) {
-        // TODO:
-        // 정지 버튼을 꾹 눌렀으므로 트랙을 초기화해야함
-        // entry.state_machine.TryTransition(
-        //     TrackStateMachine::ActionId::ENTER_RESET,
-        //     TrackStateMachine::TransitionCondition::NONE);
+        entry.state_machine.TryTransition(
+            TrackStateMachine::ActionId::ENTER_RESET,
+            TrackStateMachine::TransitionCondition::NONE);
         break;
       }
     }
@@ -327,7 +322,7 @@ static void DispatchButtonEventToTrackStateMachine(ButtonEvent& event) {
       TrackStateMachine::TransitionCondition transition_condition =
           GetTrackStateTransitionCondition(entry);
 
-      TryTransitionTrackStateMachine(entry, action_id, transition_condition);
+      TransitionTrackStateMachine(entry, action_id, transition_condition);
     }
   }
 }
@@ -380,7 +375,7 @@ static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
   return TrackStateMachine::TransitionCondition::NONE;
 }
 
-static void TryTransitionTrackStateMachine(
+static void TransitionTrackStateMachine(
     TrackEntry& track_entry, TrackStateMachine::ActionId action_id,
     TrackStateMachine::TransitionCondition transition_condition) {
   TrackStateMachine::Id id =
@@ -389,24 +384,15 @@ static void TryTransitionTrackStateMachine(
       track_entry.state_machine.GetCurrentState()->GetNextStateIdFrom(
           action_id, transition_condition);
 
-  if (next_state_id == TrackStateMachine::Id::RESERVED_RECORDING ||
-      next_state_id == TrackStateMachine::Id::RESERVED_PLAYING ||
-      next_state_id == TrackStateMachine::Id::RESERVED_STOPPING ||
-      next_state_id == TrackStateMachine::Id::RESERVED_OVERDUBBING) {
+  if (TrackStateMachine::IsReservation(next_state_id)) {
     TryStartLoopQuantizationTimer(track_entry, action_id, transition_condition);
   }
+
   if (id == TrackStateMachine::Id::IDLE) {
     if (transition_condition ==
-        TrackStateMachine::TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK) {
-      // 템포 리셋
-      TickType_t now = osKernelGetTickCount();
-      context.master_bpm.last_beat_ticks = now;
-      context.master_bpm.start_recording_ticks = now;
-    } else if (transition_condition == TrackStateMachine::TransitionCondition::
-                                           OTHER_TRACK_FIRST_RECORDING) {
+        TrackStateMachine::TransitionCondition::OTHER_TRACK_FIRST_RECORDING) {
       // 최초 녹음 중인 트랙의 녹음을 끝내고 BPM 계산
       TransitionRecordingOrOverdubbingTrackTo(TrackStateMachine::Id::PLAYING);
-      context.master_bpm.end_recording_ticks = osKernelGetTickCount();
       CalculateMasterBpm();
     } else if (transition_condition == TrackStateMachine::TransitionCondition::
                                            OTHER_TRACK_OVERDUBBING) {
@@ -417,7 +403,6 @@ static void TryTransitionTrackStateMachine(
              transition_condition ==
                  TrackStateMachine::TransitionCondition::ALL_IDLE_TRACK) {
     // 최초 녹음 종료 시 BPM 계산
-    context.master_bpm.end_recording_ticks = osKernelGetTickCount();
     CalculateMasterBpm();
   } else if (id == TrackStateMachine::Id::PLAYING &&
              transition_condition == TrackStateMachine::TransitionCondition::
@@ -425,6 +410,16 @@ static void TryTransitionTrackStateMachine(
     TransitionRecordingOrOverdubbingTrackTo(
         TrackStateMachine::Id::RESERVED_PLAYING);
   }
+
+  // 모든 트랙이 Inactive일 때 이번 전이로 인해 트랙의 Id가 Inactive에서
+  // Active로 바뀐다면 마디 시작 틱을 기록
+  if (transition_condition ==
+          TrackStateMachine::TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK &&
+      TrackStateMachine::IsInactive(id) &&
+      TrackStateMachine::IsActive(next_state_id)) {
+    context.system.beats_start_ticks = osKernelGetTickCount();
+  }
+
   track_entry.state_machine.Transition(next_state_id);
 }
 
@@ -451,8 +446,8 @@ static void CalculateMasterBpm() {
    * 0.25초보다 짧은 트랙을 녹음하게 되는 경우 올바른 BPM 계산이 되지 않음
    * 이건 녹음 상태 전이 시 검사하기.
    */
-  TickType_t elapsed_recording_ticks = context.master_bpm.end_recording_ticks -
-                                       context.master_bpm.start_recording_ticks;
+  TickType_t elapsed_recording_ticks =
+      osKernelGetTickCount() - context.master_bpm.start_recording_ticks;
 
   if (elapsed_recording_ticks < pdMS_TO_TICKS(TRACK_MIN_DURATION_MS)) {
     context.master_bpm.bpm = MASTER_BPM_MAX;
@@ -483,13 +478,18 @@ static void TryStartLoopQuantizationTimer(
 }
 
 static TickType_t GetTicksUntilNextBeat() {
-  // ex. bpm이 120이고, 현재 한 박의 0.3초 정도 재생중이면, 다음 박의 시작까지
-  // 기다려야할 0.2초 분량의 틱을 반환함.
-  // TODO:
-  // last_beat_ticks를 계산하는 구조 설계
+  // ALL_IDLE_OR_STOPPED 조건에서 아무 트랙이나 최초로 PLAYING이나 RECORDING
+  // 상태가 된 틱을 기억하고, BPM에 따라 한 마디의 길이를 틱으로 변환 후 다음
+  // 마디가 시작되는 틱을 계산
+  //
+  // ex. bpm이 120이고, 현재 한 박의 0.3초 정도 재생중이면,
+  // 다음 박의 시작까지 기다려야 할 0.2초 분량의 틱을 반환함.
   TickType_t now_ticks = osKernelGetTickCount();
-  TickType_t beat_ticks = pdMS_TO_TICKS(context.master_bpm.bpm / 60.0 * 1000.0);
-  return context.master_bpm.last_beat_ticks + beat_ticks - now_ticks;
+  TickType_t total_beats_ticks =
+      pdMS_TO_TICKS(context.master_bpm.bpm / 60.0 * 1000.0);
+  TickType_t elapsed_beats_ticks =
+      (now_ticks - context.system.beats_start_ticks) % total_beats_ticks;
+  return now_ticks + total_beats_ticks - elapsed_beats_ticks;
 }
 
 static bool IsButtonHoldEventOrDoubleTapEvent(ButtonEvent& event) {

@@ -29,8 +29,6 @@ struct AdcConversionEvent {
 };
 
 struct LoopQuantizationEvent {
-  uint8_t track_index;
-  TrackStateMachine::ActionId action_id;
 };
 
 using StateEventVariant =

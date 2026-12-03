@@ -25,15 +25,16 @@ struct TrackEntry {
 
 struct BpmContext {
   TickType_t start_recording_ticks;
-  TickType_t end_recording_ticks;
-  TickType_t last_beat_ticks;
   float bpm;
 };
 
 struct LoopQuantizationContext {
-  std::uint8_t track_index;
-  TrackStateMachine::ActionId action_id;
   osTimerId_t timer;
+};
+
+struct SystemContext {
+  TickType_t beats_start_ticks;  // BPM이 계산되고 나서 아무 트랙이든지 재생을
+                                 // 시작하거나 녹음을 시작한 시간의 틱
 };
 
 struct StateTaskContext {
@@ -50,7 +51,7 @@ struct StateTaskContext {
   ParameterUpdater::FxSelection fx_selection;
   BpmContext master_bpm;
   LoopQuantizationContext loop_quantization;
-  std::optional<TrackEntry> on_recording_track;
+  SystemContext system;
 };
 
 #endif
