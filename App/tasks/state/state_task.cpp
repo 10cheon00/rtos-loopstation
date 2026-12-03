@@ -438,7 +438,7 @@ static void TransitionRecordingOrOverdubbingTrackTo(
                id == TrackStateMachine::Id::OVERDUBBING;
       });
   if (found_track != nullptr) {
-    found_track.state_machine.Transition(next_state_id);
+    found_track->state_machine.Transition(next_state_id);
   }
 }
 
