@@ -45,7 +45,7 @@
 #define MASTER_BPM_MIN 60.0
 #define MASTER_BPM_MAX 240.0
 
-static StateTaskContext context;
+static StateTask::Context context;
 
 static void MakeEmptyDisplaySnapshot(RtosMessage_DisplaySnapshot& snapshot);
 static void Run(void);
@@ -59,15 +59,17 @@ static void TryChangePageIndex(ButtonId id);
 static void TryTransitionUiStateMachine(ButtonId id);
 static void DispatchButtonEventToTrackStateMachine(ButtonEvent& event);
 static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
-    const TrackEntry& my_track_entry);
+    const TrackStateMachine::TrackEntry& my_track_entry);
 static void TransitionTrackStateMachine(
-    TrackEntry& track_entry, TrackStateMachine::ActionId action_id,
+    TrackStateMachine::TrackEntry& track_entry,
+    TrackStateMachine::ActionId action_id,
     TrackStateMachine::TransitionCondition transition_condition);
 static void TransitionRecordingOrOverdubbingTrackTo(
     TrackStateMachine::Id next_state_id);
 static void CalculateMasterBpm();
 static void TryStartLoopQuantizationTimer(
-    const TrackEntry& entry, TrackStateMachine::ActionId action_id,
+    const TrackStateMachine::TrackEntry& entry,
+    TrackStateMachine::ActionId action_id,
     TrackStateMachine::TransitionCondition transition_condition);
 static TickType_t GetTicksUntilNextBeat();
 static bool IsButtonHoldEventOrDoubleTapEvent(ButtonEvent& button_event);
@@ -103,63 +105,30 @@ static TaskStatus FillPanelRenderPayloadNoneParameter(
 static TaskStatus FillDisplaySnapshotLedRenderPayload(
     RtosPayload_LedRender& led);
 
-// TODO:
-// 인자 검사 후 context를 초기화하는 로직을 context로 이동시키기
-static int IsValidInitParams(const StateInitParams* params) {
-  return (params != 0) && (params->state_event_queue != 0) &&
-         (params->audio_event_snapshot_mailbox != 0) &&
-         (params->display_snapshot_mailbox != 0) && (params->hi2c != NULL) &&
-         (params->i2c_mutex != 0) && (params->system_init_event != 0) &&
-         (params->loop_quantization_timer != 0);
-}
-
 void StateTask_LoopQuantizationTimerCallback(void* argument) {
   RtosMessage_StateEvent event = {
       .rtos_enum_value_state_event_type =
           Utils::ToRtosEnumValue(StateEventType::LOOP_QUANTIZATION),
       .payload = {.loop_quantization = {}}};
   BaseType_t higherPriorityTaskWoken = pdFALSE;
-  xQueueSendFromISR((QueueHandle_t)context.state_event_queue, &event,
+  xQueueSendFromISR((QueueHandle_t)context.event.state_event_queue, &event,
                     &higherPriorityTaskWoken);
 }
 
 void StateTask_Init(void* argument) {
   const StateInitParams* params = (const StateInitParams*)argument;
 
-  if (!IsValidInitParams(params)) {
+  if (!StateTask::IsValidInitParams(params)) {
     for (;;) {
       osDelay(1);
     }
   }
 
-  context.state_event_queue = params->state_event_queue;
-  context.display_snapshot_mailbox = params->display_snapshot_mailbox;
-  context.audio_event_snapshot_mailbox = params->audio_event_snapshot_mailbox;
-  context.loop_quantization = {
-      .timer = params->loop_quantization_timer,
-  };
-  context.system = {
-      .beats_start_ticks = 0,
-  };
-  context.master_bpm = {
-      .start_recording_ticks = 0,
-      .bpm = 0,
-  };
+  StateTask::InitContext(context, params);
 
-  MakeEmptyDisplaySnapshot(context.last_display_snapshot);
-  xQueueOverwrite((QueueHandle_t)context.display_snapshot_mailbox,
-                  &context.last_display_snapshot);
-
-  const TrackButtonIdSet track_button_id_sets[5] = {
-      {ButtonId::TRACK_1_PLAY_RECORD, ButtonId::TRACK_1_STOP},
-      {ButtonId::TRACK_2_PLAY_RECORD, ButtonId::TRACK_2_STOP},
-      {ButtonId::TRACK_3_PLAY_RECORD, ButtonId::TRACK_3_STOP},
-      {ButtonId::TRACK_4_PLAY_RECORD, ButtonId::TRACK_4_STOP},
-      {ButtonId::TRACK_5_PLAY_RECORD, ButtonId::TRACK_5_STOP},
-  };
-  for (uint8_t i = 0; i < TRACK_COUNT; i++) {
-    context.track_entry[i].track_button_id_set = track_button_id_sets[i];
-  }
+  MakeEmptyDisplaySnapshot(context.event.last_display_snapshot);
+  xQueueOverwrite((QueueHandle_t)context.event.display_snapshot_mailbox,
+                  &context.event.last_display_snapshot);
 
   osEventFlagsWait(params->system_init_event, SystemInitEventFlag::Inited,
                    osFlagsWaitAll | osFlagsNoClear, osWaitForever);
@@ -173,8 +142,8 @@ void Run(void) {
   StateEventVariant state_event_variant;
   for (;;) {
     // WaitForStateEvent
-    os_status = osMessageQueueGet(context.state_event_queue, &state_event, NULL,
-                                  osWaitForever);
+    os_status = osMessageQueueGet(context.event.state_event_queue, &state_event,
+                                  NULL, osWaitForever);
     if (os_status == osOK) {
       task_status = ParseStateEvent(state_event, state_event_variant);
       if (task_status != TASK_STATUS_OK) {
@@ -254,7 +223,7 @@ static void HandleButtonEvent(ButtonEvent& event) {
     DispatchButtonEventToUiStateMachine(event);
     DispatchButtonEventToTrackStateMachine(event);
   } else if (IsButtonHoldEventOrDoubleTapEvent(event)) {
-    for (auto& entry : context.track_entry) {
+    for (auto& entry : context.track_entries) {
       if (event.id == entry.track_button_id_set.stop_id) {
         entry.state_machine.TryTransition(
             TrackStateMachine::ActionId::ENTER_RESET,
@@ -314,7 +283,7 @@ static void TryTransitionUiStateMachine(ButtonId id) {
 }
 
 static void DispatchButtonEventToTrackStateMachine(ButtonEvent& event) {
-  for (auto& entry : context.track_entry) {
+  for (auto& entry : context.track_entries) {
     if (event.id == entry.track_button_id_set.play_record_id ||
         event.id == entry.track_button_id_set.stop_id) {
       TrackStateMachine::ActionId action_id =
@@ -328,10 +297,11 @@ static void DispatchButtonEventToTrackStateMachine(ButtonEvent& event) {
 }
 
 static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
-    const TrackEntry& my_track_entry) {
+    const TrackStateMachine::TrackEntry& my_track_entry) {
   constexpr uint8_t OTHER_TRACK_COUNT = TRACK_COUNT - 1;
   MutableEnumMap<TrackStateMachine::Id, std::uint8_t> other_track_id_counts;
-  for (const TrackEntry& track_entry : context.track_entry) {
+  for (const TrackStateMachine::TrackEntry& track_entry :
+       context.track_entries) {
     if (&track_entry == &my_track_entry) {
       continue;
     }
@@ -376,7 +346,8 @@ static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
 }
 
 static void TransitionTrackStateMachine(
-    TrackEntry& track_entry, TrackStateMachine::ActionId action_id,
+    TrackStateMachine::TrackEntry& track_entry,
+    TrackStateMachine::ActionId action_id,
     TrackStateMachine::TransitionCondition transition_condition) {
   TrackStateMachine::Id id =
       track_entry.state_machine.GetCurrentState()->GetId();
@@ -425,13 +396,14 @@ static void TransitionTrackStateMachine(
 
 static void TransitionRecordingOrOverdubbingTrackTo(
     TrackStateMachine::Id next_state_id) {
-  TrackEntry* found_track = std::find_if(
-      context.track_entry.begin(), context.track_entry.end(), [](auto& entry) {
-        TrackStateMachine::Id id =
-            entry.state_machine.GetCurrentState()->GetId();
-        return id == TrackStateMachine::Id::RECORDING ||
-               id == TrackStateMachine::Id::OVERDUBBING;
-      });
+  TrackStateMachine::TrackEntry* found_track =
+      std::find_if(context.track_entries.begin(), context.track_entries.end(),
+                   [](auto& entry) {
+                     TrackStateMachine::Id id =
+                         entry.state_machine.GetCurrentState()->GetId();
+                     return id == TrackStateMachine::Id::RECORDING ||
+                            id == TrackStateMachine::Id::OVERDUBBING;
+                   });
   if (found_track != nullptr) {
     found_track->state_machine.Transition(next_state_id);
   }
@@ -465,7 +437,8 @@ static void CalculateMasterBpm() {
 }
 
 static void TryStartLoopQuantizationTimer(
-    const TrackEntry& entry, TrackStateMachine::ActionId action_id,
+    const TrackStateMachine::TrackEntry& entry,
+    TrackStateMachine::ActionId action_id,
     TrackStateMachine::TransitionCondition transition_condition) {
   entry.state_machine.GetContext().transition_reservation = {
       .action_id = action_id,
@@ -533,7 +506,7 @@ static void HandleAdcConversionEvent(AdcConversionEvent& event) {
  */
 static void HandleLoopQuantizationEvent(
     LoopQuantizationEvent& loop_quantization_event) {
-  for (TrackEntry& track_entry : context.track_entry) {
+  for (TrackStateMachine::TrackEntry& track_entry : context.track_entries) {
     TrackStateMachine::TransitionReservation& transition_reservation =
         track_entry.state_machine.GetContext().transition_reservation;
     track_entry.state_machine.TryTransition(
@@ -554,11 +527,11 @@ static TaskStatus UpdateDisplaySnapshotMailbox() {
   TaskStatus panel_copied = FillPanelRenderPayload(snapshot.panel);
   TaskStatus led_copied = FillDisplaySnapshotLedRenderPayload(snapshot.led);
   if (panel_copied == TASK_STATUS_OK && led_copied == TASK_STATUS_OK) {
-    context.last_display_snapshot = snapshot;
+    context.event.last_display_snapshot = snapshot;
   }
 
-  xQueueOverwrite((QueueHandle_t)context.display_snapshot_mailbox,
-                  &context.last_display_snapshot);
+  xQueueOverwrite((QueueHandle_t)context.event.display_snapshot_mailbox,
+                  &context.event.last_display_snapshot);
   return TASK_STATUS_OK;
 }
 
@@ -708,9 +681,9 @@ static TaskStatus FillDisplaySnapshotLedRenderPayload(
   bool success = Store::FxParameterStore::GetInstance().GetFxStates(
       led.ifx_states, led.tfx_states);
 
-  for (std::size_t i = 0; i < context.track_entry.size(); i++) {
+  for (std::size_t i = 0; i < context.track_entries.size(); i++) {
     led.rtos_enum_value_track_states[i] = Utils::ToRtosEnumValue(
-        context.track_entry[i].state_machine.GetCurrentState()->GetId());
+        context.track_entries[i].state_machine.GetCurrentState()->GetId());
   }
   if (!success) {
     return TASK_STATUS_ERROR;
@@ -725,10 +698,10 @@ static void UpdateAudioEventSnapshotMailbox() {
       ParameterModel::Id::TRACK_1_VOLUME, ParameterModel::Id::TRACK_2_VOLUME,
       ParameterModel::Id::TRACK_3_VOLUME, ParameterModel::Id::TRACK_4_VOLUME,
       ParameterModel::Id::TRACK_5_VOLUME};
-  for (std::size_t i = 0; i < context.track_entry.size(); i++) {
+  for (std::size_t i = 0; i < context.track_entries.size(); i++) {
     audio_event_snapshot.rtos_enum_value_track_states[i] =
         Utils::ToRtosEnumValue(
-            context.track_entry[i].state_machine.GetCurrentState()->GetId());
+            context.track_entries[i].state_machine.GetCurrentState()->GetId());
     ParameterModel::UnsignedRangeValue track_volume =
         std::get<ParameterModel::UnsignedRangeValue>(
             Store::SystemParameterStore::GetInstance()
@@ -737,5 +710,6 @@ static void UpdateAudioEventSnapshotMailbox() {
     audio_event_snapshot.rtos_parameter_track_volumes[i] = track_volume.current;
   }
 
-  xQueueOverwrite(context.audio_event_snapshot_mailbox, &audio_event_snapshot);
+  xQueueOverwrite(context.event.audio_event_snapshot_mailbox,
+                  &audio_event_snapshot);
 }

@@ -5,12 +5,13 @@
 #include "ui_state.hpp"
 #include "ui_state_machine_context.hpp"
 #include "ui_state_map.hpp"
+#include "fx_page_group_map.hpp"
 
 namespace UiStateMachine {
 
 class StateMachine {
  public:
-  StateMachine(Context& context, Id id)
+  StateMachine(Context& context)
       : current_state(UiStateMap::Get(Id::HOME)), context(context) {}
 
   UiStateMap::StatePointer GetCurrentState() const { return current_state; }

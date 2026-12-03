@@ -4,54 +4,54 @@
 #include <array>
 
 #include "FreeRTOS.h"
-#include "button_id.hpp"
+#include "display_messages.h"
 #include "parameter_updater.hpp"
 #include "queue.h"
+#include "state_initparams.h"
 #include "track_config.h"
-#include "track_state_machine.hpp"
+#include "track_state_machine_entry.hpp"
 #include "ui_state_machine.hpp"
 
-struct TrackButtonIdSet {
-  ButtonId play_record_id;
-  ButtonId stop_id;
-};
+namespace StateTask {
 
-struct TrackEntry {
-  TrackStateMachine::Context context;
-  TrackStateMachine::StateMachine state_machine{context,
-                                                TrackStateMachine::Id::IDLE};
-  TrackButtonIdSet track_button_id_set;
-};
-
-struct BpmContext {
-  TickType_t start_recording_ticks;
-  float bpm;
-};
-
-struct LoopQuantizationContext {
-  osTimerId_t timer;
-};
-
-struct SystemContext {
-  TickType_t beats_start_ticks;  // BPM이 계산되고 나서 아무 트랙이든지 재생을
-                                 // 시작하거나 녹음을 시작한 시간의 틱
-};
-
-struct StateTaskContext {
+struct Event {
   osMessageQueueId_t state_event_queue;
   QueueHandle_t display_snapshot_mailbox;
   QueueHandle_t audio_event_snapshot_mailbox;
   RtosMessage_DisplaySnapshot last_display_snapshot{};
-
-  UiStateMachine::Context ui_state_machine_context;
-  UiStateMachine::StateMachine ui_state_machine{ui_state_machine_context,
-                                                UiStateMachine::Id::HOME};
-
-  std::array<TrackEntry, TRACK_COUNT> track_entry;
-  ParameterUpdater::FxSelection fx_selection;
-  BpmContext master_bpm;
-  LoopQuantizationContext loop_quantization;
-  SystemContext system;
 };
+
+struct Bpm {
+  TickType_t start_recording_ticks;
+  float bpm;
+};
+
+// TODO:
+// LoopQuantization 대신 LoopSync 단어 사용하기
+struct LoopQuantization {
+  osTimerId_t timer;
+};
+
+struct System {
+  TickType_t beats_start_ticks;  // BPM이 계산되고 나서 아무 트랙이든지 재생을
+                                 // 시작하거나 녹음을 시작한 시간의 틱
+};
+
+struct Context {
+  Event event;
+  UiStateMachine::Context ui_state_machine_context;
+  UiStateMachine::StateMachine ui_state_machine{ui_state_machine_context};
+
+  TrackStateMachine::TrackEntryArray track_entries;
+  ParameterUpdater::FxSelection fx_selection;
+  Bpm master_bpm;
+  LoopQuantization loop_quantization;
+  System system;
+};
+
+bool IsValidInitParams(const StateInitParams* params);
+void InitContext(Context& context, const StateInitParams* params);
+
+}  // namespace StateTask
 
 #endif

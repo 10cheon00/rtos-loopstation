@@ -12,8 +12,8 @@ using namespace TrackStatePointerMap;
 
 class StateMachine {
  public:
-  StateMachine(Context& context, Id id) : context(context) {
-    TrackStatePointer next_track_state = Get(id);
+  StateMachine(Context& context) : context(context) {
+    TrackStatePointer next_track_state = Get(Id::IDLE);
     if (next_track_state != nullptr) {
       this->current_state = next_track_state;
     }
