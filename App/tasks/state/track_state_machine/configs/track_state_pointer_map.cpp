@@ -7,22 +7,30 @@ namespace TrackStateClass {
 
 using namespace TrackStateMachine;
 
-// 입력 행동별로 {조건, 도착 상태}를 나열한다. 미등록 조합은 Id::NONE이다.
-// 짧은 별칭으로 자동 정렬 후에도 각 전이를 한 줄에 표시한다.
 namespace {
 using Condition = TransitionCondition;
 
+// 발생할 수 없는 이벤트일 때 전이 대상은 Id::NONE이다.
 constexpr TransitionMap idle_transition_map{
     {ActionId::ENTER_RECORD_PLAY,
      {
          {Condition::ALL_IDLE_TRACK, Id::RECORDING},
          {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RECORDING},
-         {Condition::OTHER_TRACK_PLAYING, Id::RECORDING},
-         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::RESERVED_RECORDING},
-         {Condition::OTHER_TRACK_RECORDING, Id::RECORDING},
+         {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_RECORDING},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::RECORDING},
+         {Condition::OTHER_TRACK_RECORDING, Id::RESERVED_RECORDING},
          {Condition::OTHER_TRACK_OVERDUBBING, Id::RESERVED_RECORDING},
      }},
     {ActionId::ENTER_STOP,
+     {
+         {Condition::ALL_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::IDLE},
+     }},
+    {ActionId::ENTER_RESET,
      {
          {Condition::ALL_IDLE_TRACK, Id::IDLE},
          {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
@@ -39,18 +47,27 @@ constexpr TransitionMap recording_transition_map{
          {Condition::ALL_IDLE_TRACK, Id::PLAYING},
          {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RESERVED_PLAYING},
          {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_PLAYING},
-         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::RECORDING},
-         {Condition::OTHER_TRACK_RECORDING, Id::RECORDING},
-         {Condition::OTHER_TRACK_OVERDUBBING, Id::RECORDING},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::NONE},
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::ALL_IDLE_TRACK, Id::RESERVED_STOPPING},
+         {Condition::ALL_IDLE_TRACK, Id::STOPPED},
          {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RESERVED_STOPPING},
          {Condition::OTHER_TRACK_PLAYING, Id::RECORDING},
-         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::RECORDING},
-         {Condition::OTHER_TRACK_RECORDING, Id::RECORDING},
-         {Condition::OTHER_TRACK_OVERDUBBING, Id::RECORDING},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::NONE},
+     }},
+    {ActionId::ENTER_RESET,
+     {
+         {Condition::ALL_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::IDLE},
      }},
 };
 
@@ -60,7 +77,7 @@ constexpr TransitionMap playing_transition_map{
          {Condition::ALL_IDLE_TRACK, Id::OVERDUBBING},
          {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::OVERDUBBING},
          {Condition::OTHER_TRACK_PLAYING, Id::OVERDUBBING},
-         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::RESERVED_OVERDUBBING},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::RESERVED_OVERDUBBING},
          {Condition::OTHER_TRACK_OVERDUBBING, Id::OVERDUBBING},
      }},
@@ -69,9 +86,18 @@ constexpr TransitionMap playing_transition_map{
          {Condition::ALL_IDLE_TRACK, Id::STOPPED},
          {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::STOPPED},
          {Condition::OTHER_TRACK_PLAYING, Id::STOPPED},
-         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::STOPPED},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::STOPPED},
          {Condition::OTHER_TRACK_OVERDUBBING, Id::STOPPED},
+     }},
+    {ActionId::ENTER_RESET,
+     {
+         {Condition::ALL_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::IDLE},
      }},
 };
 
@@ -111,92 +137,147 @@ constexpr TransitionMap overdubbing_transition_map{
          {Condition::ALL_IDLE_TRACK, Id::PLAYING},
          {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::PLAYING},
          {Condition::OTHER_TRACK_PLAYING, Id::PLAYING},
-         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::PLAYING},
-         {Condition::OTHER_TRACK_RECORDING, Id::PLAYING},
-         {Condition::OTHER_TRACK_OVERDUBBING, Id::PLAYING},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::NONE},
      }},
     {ActionId::ENTER_STOP,
      {
          {Condition::ALL_IDLE_TRACK, Id::STOPPED},
          {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::STOPPED},
          {Condition::OTHER_TRACK_PLAYING, Id::STOPPED},
-         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::STOPPED},
-         {Condition::OTHER_TRACK_RECORDING, Id::STOPPED},
-         {Condition::OTHER_TRACK_OVERDUBBING, Id::STOPPED},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::NONE},
+     }},
+    {ActionId::ENTER_RESET,
+     {
+         {Condition::ALL_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::IDLE},
      }},
 };
 
 constexpr TransitionMap reserved_recording_transition_map{
     {ActionId::ENTER_RECORD_PLAY,
      {
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::PLAYING},
-         {Condition::OTHER_TRACK_PLAYING, Id::PLAYING},
-         // TODO: 미작성 조건의 전이 규칙을 확정한 뒤 추가한다.
-         // {Condition::ALL_IDLE_TRACK, Id::PLAYING},
-         // {Condition::OTHER_TRACK_FIRST_RECORDING, Id::PLAYING},
-         // {Condition::OTHER_TRACK_RECORDING, Id::PLAYING},
-         // {Condition::OTHER_TRACK_OVERDUBBING, Id::PLAYING},
+         {Condition::ALL_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::NONE},
+         {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_RECORDING},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_RECORDING, Id::RESERVED_RECORDING},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::RESERVED_RECORDING},
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::ALL_IDLE_TRACK, Id::STOPPED},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::STOPPED},
-         {Condition::OTHER_TRACK_PLAYING, Id::STOPPED},
-         // TODO: 미작성 조건의 전이 규칙을 확정한 뒤 추가한다.
-         // {Condition::OTHER_TRACK_FIRST_RECORDING, Id::STOPPED},
-         // {Condition::OTHER_TRACK_RECORDING, Id::STOPPED},
-         // {Condition::OTHER_TRACK_OVERDUBBING, Id::STOPPED},
+         {Condition::ALL_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::IDLE},
      }},
-};
-
-constexpr TransitionMap reserved_stopping_transition_map{
-    {ActionId::NONE,
+    {ActionId::ENTER_RESET,
      {
-         {Condition::NONE, Id::RESERVED_STOPPING},
-     }},
-    {ActionId::ENTER_RECORD_PLAY,
-     {
-         {Condition::NONE, Id::RESERVED_PLAYING},
-         // 기존 예약 도착: Id::NONE
-     }},
-    {ActionId::ENTER_STOP,
-     {
-         {Condition::NONE, Id::STOPPED},
-         // 기존 예약 도착: Id::NONE
+         {Condition::ALL_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::IDLE},
      }},
 };
 
 constexpr TransitionMap reserved_playing_transition_map{
-    {ActionId::NONE,
-     {
-         {Condition::NONE, Id::RESERVED_PLAYING},
-     }},
     {ActionId::ENTER_RECORD_PLAY,
      {
-         {Condition::NONE, Id::PLAYING},
-         // 기존 예약 도착: Id::NONE
+         {Condition::ALL_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RESERVED_PLAYING},
+         {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_PLAYING},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::NONE},
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::NONE, Id::RESERVED_STOPPING},
-         // 기존 예약 도착: Id::NONE
+         {Condition::ALL_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RESERVED_STOPPING},
+         {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_STOPPING},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::NONE},
+     }},
+    {ActionId::ENTER_RESET,
+     {
+         {Condition::ALL_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::IDLE},
+     }},
+};
+
+constexpr TransitionMap reserved_stopping_transition_map{
+    {ActionId::ENTER_RECORD_PLAY,
+     {
+         {Condition::ALL_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RESERVED_STOPPING},
+         {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_STOPPING},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::NONE},
+     }},
+    {ActionId::ENTER_STOP,
+     {
+         {Condition::ALL_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RESERVED_PLAYING},
+         {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_PLAYING},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::NONE},
+     }},
+    {ActionId::ENTER_RESET,
+     {
+         {Condition::ALL_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::IDLE},
      }},
 };
 
 constexpr TransitionMap reserved_overdubbing_transition_map{
-    {ActionId::NONE,
-     {
-         {Condition::NONE, Id::RESERVED_OVERDUBBING},
-     }},
     {ActionId::ENTER_RECORD_PLAY,
      {
-         {Condition::NONE, Id::OVERDUBBING},
-         // 기존 예약 도착: Id::NONE
+         {Condition::ALL_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::NONE},
+         {Condition::OTHER_TRACK_PLAYING, Id::NONE},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_RECORDING, Id::RESERVED_OVERDUBBING},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::NONE},
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::NONE, Id::STOPPED},
-         // 기존 예약 도착: Id::NONE
+         {Condition::ALL_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::PLAYING},
+         {Condition::OTHER_TRACK_PLAYING, Id::PLAYING},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
+         {Condition::OTHER_TRACK_RECORDING, Id::PLAYING},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::NONE},
+     }},
+    {ActionId::ENTER_RESET,
+     {
+         {Condition::ALL_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
+         {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
+         {Condition::OTHER_TRACK_OVERDUBBING, Id::IDLE},
      }},
 };
 
@@ -245,6 +326,8 @@ namespace TrackStatePointerMap {
 using namespace TrackStateClass;
 
 static constexpr EnumMap<Id, TrackStatePointer> track_state_map{
+    // TODO:
+    // Id가 NONE인 상태를 nullptr로 관리하지 말고 더미 상태를 만들어 두기
     {Id::NONE, nullptr},
     {Id::IDLE, &idle_state},
     {Id::RESERVED_RECORDING, &reserved_recording_state},

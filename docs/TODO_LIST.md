@@ -1,6 +1,8 @@
 ---
-last_modified: 2026-12-02
+last_modified: 2026-12-03
 ---
+
+## 활성
 
 - Mcp23017 모듈 일부가 초기화되지 않을 경우 로그 남기기 ([App/drivers/mcp23017/mcp23017.cpp:77](../App/drivers/mcp23017/mcp23017.cpp#L77))
 - 파라미터가 50개 이상이면 저장소와 ParameterId를 패널별로 분리하기 ([App/stores/system_parameter_store.hpp:14](../App/stores/system_parameter_store.hpp#L14))
@@ -15,13 +17,17 @@ last_modified: 2026-12-02
 - RATE SLIDER형 파라미터 위젯 구현하기 ([App/tasks/display/ui_renderers/ui_renderer.cpp:232](../App/tasks/display/ui_renderers/ui_renderer.cpp#L232))
 - 입력·상태 이벤트 큐를 InputTaskContext에 넣기 ([App/tasks/input/input_task.cpp:46](../App/tasks/input/input_task.cpp#L46))
 - 버튼 입력 이벤트를 디바운싱하여 잘못된 입력 전달을 방지하기 ([App/tasks/input/input_task.cpp:156](../App/tasks/input/input_task.cpp#L156))
-- 단순 스냅샷 생성 함수들을 하위 모듈 파일로 이동하기 ([App/tasks/state/state_task.cpp:78](../App/tasks/state/state_task.cpp#L78))
-- 인자 검사 후 context 초기화 로직을 context로 이동하기 ([App/tasks/state/state_task.cpp:104](../App/tasks/state/state_task.cpp#L104))
-- 정지 버튼을 길게 누르면 트랙을 초기화하도록 처리하기 ([App/tasks/state/state_task.cpp:260](../App/tasks/state/state_task.cpp#L260))
-- 0.25초보다 짧은 트랙의 BPM 계산 문제를 녹음 상태 전이 시 검사하기 ([App/tasks/state/state_task.cpp:416](../App/tasks/state/state_task.cpp#L416))
-- last_beat_ticks를 계산하는 구조 설계하기 ([App/tasks/state/state_task.cpp:454](../App/tasks/state/state_task.cpp#L454))
-- 미작성 조건의 전이 규칙을 확정한 뒤 ENTER_RECORD_PLAY 전이 맵에 추가하기 ([App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp:134](../App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp#L134))
-- 미작성 조건의 전이 규칙을 확정한 뒤 ENTER_STOP 전이 맵에 추가하기 ([App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp:145](../App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp#L145))
+- 단순 스냅샷 생성 함수들을 하위 모듈 파일로 이동하기 ([App/tasks/state/state_task.cpp:80](../App/tasks/state/state_task.cpp#L80))
+- 인자 검사 후 context 초기화 로직을 context로 이동하기 ([App/tasks/state/state_task.cpp:106](../App/tasks/state/state_task.cpp#L106))
+- 정지 버튼을 길게 누르면 트랙을 초기화하도록 처리하기 ([App/tasks/state/state_task.cpp:262](../App/tasks/state/state_task.cpp#L262))
+- 0.25초보다 짧은 트랙의 BPM 계산 문제를 녹음 상태 전이 시 검사하기 ([App/tasks/state/state_task.cpp:450](../App/tasks/state/state_task.cpp#L450))
+- last_beat_ticks를 계산하는 구조 설계하기 ([App/tasks/state/state_task.cpp:488](../App/tasks/state/state_task.cpp#L488))
+- Id::NONE 상태를 nullptr 대신 더미 상태로 관리하기 ([App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp:329](../App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp#L329))
 - UI 상태 머신과 용어 일치시키기 ([App/tasks/state/track_state_machine/configs/track_state_pointer_map.hpp:13](../App/tasks/state/track_state_machine/configs/track_state_pointer_map.hpp#L13))
 - 전이되지 않은 경우의 예외 처리 구현하기 ([App/tasks/state/track_state_machine/track_state_machine.hpp:33](../App/tasks/state/track_state_machine/track_state_machine.hpp#L33))
 - RateValue의 숫자 범위를 음표 + 1~100에서 음표 + 0~100으로 변경하기 ([App/types/parameter/values/parameter_rate_value.hpp:16](../App/types/parameter/values/parameter_rate_value.hpp#L16))
+
+## 완료
+
+- 미작성 조건의 전이 규칙을 확정한 뒤 ENTER_RECORD_PLAY 전이 맵에 추가하기 ([App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp:134](../App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp#L134))
+- 미작성 조건의 전이 규칙을 확정한 뒤 ENTER_STOP 전이 맵에 추가하기 ([App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp:145](../App/tasks/state/track_state_machine/configs/track_state_pointer_map.cpp#L145))

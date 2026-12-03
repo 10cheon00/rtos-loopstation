@@ -63,6 +63,8 @@ static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
 static void TryTransitionTrackStateMachine(
     TrackEntry& track_entry, TrackStateMachine::ActionId action_id,
     TrackStateMachine::TransitionCondition transition_condition);
+static void TransitionRecordingOrOverdubbingTrackTo(
+    TrackStateMachine::Id next_state_id);
 static void CalculateMasterBpm();
 static void TryStartLoopQuantizationTimer(
     const TrackEntry& entry, TrackStateMachine::ActionId action_id,
@@ -386,26 +388,58 @@ static void TryTransitionTrackStateMachine(
   TrackStateMachine::Id next_state_id =
       track_entry.state_machine.GetCurrentState()->GetNextStateIdFrom(
           action_id, transition_condition);
+
   if (next_state_id == TrackStateMachine::Id::RESERVED_RECORDING ||
       next_state_id == TrackStateMachine::Id::RESERVED_PLAYING ||
       next_state_id == TrackStateMachine::Id::RESERVED_STOPPING ||
       next_state_id == TrackStateMachine::Id::RESERVED_OVERDUBBING) {
     TryStartLoopQuantizationTimer(track_entry, action_id, transition_condition);
   }
-  if (id == TrackStateMachine::Id::IDLE &&
-      transition_condition ==
-          TrackStateMachine::TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK) {
-    // 템포 리셋
-    TickType_t now = osKernelGetTickCount();
-    context.master_bpm.last_beat_ticks = now;
-    context.master_bpm.start_recording_ticks = now;
+  if (id == TrackStateMachine::Id::IDLE) {
+    if (transition_condition ==
+        TrackStateMachine::TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK) {
+      // 템포 리셋
+      TickType_t now = osKernelGetTickCount();
+      context.master_bpm.last_beat_ticks = now;
+      context.master_bpm.start_recording_ticks = now;
+    } else if (transition_condition == TrackStateMachine::TransitionCondition::
+                                           OTHER_TRACK_FIRST_RECORDING) {
+      // 최초 녹음 중인 트랙의 녹음을 끝내고 BPM 계산
+      TransitionRecordingOrOverdubbingTrackTo(TrackStateMachine::Id::PLAYING);
+      context.master_bpm.end_recording_ticks = osKernelGetTickCount();
+      CalculateMasterBpm();
+    } else if (transition_condition == TrackStateMachine::TransitionCondition::
+                                           OTHER_TRACK_OVERDUBBING) {
+      // 오버더빙 중인 트랙의 오버더빙을 끝내기
+      TransitionRecordingOrOverdubbingTrackTo(TrackStateMachine::Id::RECORDING);
+    }
   } else if (id == TrackStateMachine::Id::RECORDING &&
              transition_condition ==
                  TrackStateMachine::TransitionCondition::ALL_IDLE_TRACK) {
+    // 최초 녹음 종료 시 BPM 계산
     context.master_bpm.end_recording_ticks = osKernelGetTickCount();
     CalculateMasterBpm();
+  } else if (id == TrackStateMachine::Id::PLAYING &&
+             transition_condition == TrackStateMachine::TransitionCondition::
+                                         OTHER_TRACK_RECORDING) {
+    TransitionRecordingOrOverdubbingTrackTo(
+        TrackStateMachine::Id::RESERVED_PLAYING);
   }
   track_entry.state_machine.Transition(next_state_id);
+}
+
+static void TransitionRecordingOrOverdubbingTrackTo(
+    TrackStateMachine::Id next_state_id) {
+  TrackEntry* found_track = std::find_if(
+      context.track_entry.begin(), context.track_entry.end(), [](auto& entry) {
+        TrackStateMachine::Id id =
+            entry.state_machine.GetCurrentState()->GetId();
+        return id == TrackStateMachine::Id::RECORDING ||
+               id == TrackStateMachine::Id::OVERDUBBING;
+      });
+  if (found_track != nullptr) {
+    found_track.state_machine.Transition(next_state_id);
+  }
 }
 
 static void CalculateMasterBpm() {
