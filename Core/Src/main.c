@@ -152,6 +152,11 @@ osMessageQueueId_t audio_dma_eventHandle;
 const osMessageQueueAttr_t audio_dma_event_attributes = {
   .name = "audio_dma_event"
 };
+/* Definitions for loopQuantizationTimer */
+osTimerId_t loopQuantizationTimerHandle;
+const osTimerAttr_t loopQuantizationTimer_attributes = {
+  .name = "loopQuantizationTimer"
+};
 /* Definitions for i2c1_mutex */
 osMutexId_t i2c1_mutexHandle;
 const osMutexAttr_t i2c1_mutex_attributes = {
@@ -207,6 +212,7 @@ extern void StateTask_Init(void *argument);
 extern void AdcInputTask_Init(void *argument);
 extern void SystemTask_Init(void *argument);
 extern void AudioTask_Init(void *argument);
+extern void StateTask_LoopQuantizationTimerCallback(void *argument);
 
 /* USER CODE BEGIN PFP */
 // 이 함수는 전역 콜백 함수이므로 애플리케이션에 처리를 위임한다.
@@ -354,6 +360,10 @@ int main(void)
   /* add semaphores, ... */
   /* USER CODE END RTOS_SEMAPHORES */
 
+  /* Create the timer(s) */
+  /* creation of loopQuantizationTimer */
+  loopQuantizationTimerHandle = osTimerNew(StateTask_LoopQuantizationTimerCallback, osTimerOnce, NULL, &loopQuantizationTimer_attributes);
+
   /* USER CODE BEGIN RTOS_TIMERS */
   /* start timers, add new ones, ... */
   /* USER CODE END RTOS_TIMERS */
@@ -399,6 +409,7 @@ int main(void)
   state_init_params.audio_event_snapshot_mailbox = audio_event_snapshot_mailboxHandle;
   state_init_params.hi2c = &hi2c1;
   state_init_params.i2c_mutex = i2c1_mutexHandle;
+  state_init_params.loop_quantization_timer = loopQuantizationTimerHandle;
 
   system_init_params.store_init_params.system_parameter_mutex = system_parameter_mutexHandle;
   system_init_params.store_init_params.fx_parameter_mutex = fx_parameter_mutexHandle;

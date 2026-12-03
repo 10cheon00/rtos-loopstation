@@ -1,9 +1,11 @@
 #include "state_task.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <variant>
 
 #include "app.h"
+#include "audio_config.hpp"
 #include "audio_messages.h"
 #include "button_state.hpp"
 #include "button_to_track_action_map.hpp"
@@ -15,6 +17,7 @@
 #include "knob_id.hpp"
 #include "knob_to_parameter_map.hpp"
 #include "mcp23017.hpp"
+#include "mutable_enum_map.hpp"
 #include "page_navigation_bitset.hpp"
 #include "parameter_enum_value.hpp"
 #include "parameter_updater.hpp"
@@ -26,13 +29,21 @@
 #include "state_task_context.hpp"
 #include "system_init_event_flag.hpp"
 #include "system_parameter_store.hpp"
+#include "timers.h"
 #include "track_start_mode.hpp"
+#include "track_state.hpp"
+#include "track_state_id.hpp"
 #include "track_state_machine.hpp"
+#include "track_state_machine_context.hpp"
+#include "track_state_transition_condition.hpp"
 #include "ui_state_machine.hpp"
 #include "ui_state_map.hpp"
 #include "ui_state_navigation_tree.hpp"
 #include "ui_transition_map.hpp"
 #include "utils.hpp"
+
+#define MASTER_BPM_MIN 60.0
+#define MASTER_BPM_MAX 240.0
 
 static StateTaskContext context;
 
@@ -42,19 +53,34 @@ static TaskStatus ParseStateEvent(RtosMessage_StateEvent& state_event,
                                   StateEventVariant& state_event_variant);
 static void HandleStateEvent(StateEventVariant& state_event_variant);
 static void HandleButtonEvent(ButtonEvent& button_event);
-static void HandleEncoderRotationEvent(
-    EncoderRotationEvent& encoder_rotation_event);
-static void HandleAdcConversionEvent(AdcConversionEvent& adc_conversion_event);
 static bool IsButtonPressedEvent(ButtonEvent& button_event);
-static void UpdateFxEditPanel();
+static void DispatchButtonEventToUiStateMachine(ButtonEvent& event);
 static void TryChangePageIndex(ButtonId id);
 static void TryTransitionUiStateMachine(ButtonId id);
-static TaskStatus UpdateDisplaySnapshotMailbox();
-static TaskStatus TryTransitionTrackStateMachine(
-    TrackStateMachine::StateMachine& track_state_machine,
-    ButtonEvent& button_event);
+static void DispatchButtonEventToTrackStateMachine(ButtonEvent& event);
+static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
+    const TrackEntry& my_track_entry);
+static void TransitionTrackStateMachine(
+    TrackEntry& track_entry, TrackStateMachine::ActionId action_id,
+    TrackStateMachine::TransitionCondition transition_condition);
+static void TransitionRecordingOrOverdubbingTrackTo(
+    TrackStateMachine::Id next_state_id);
+static void CalculateMasterBpm();
+static void TryStartLoopQuantizationTimer(
+    const TrackEntry& entry, TrackStateMachine::ActionId action_id,
+    TrackStateMachine::TransitionCondition transition_condition);
+static TickType_t GetTicksUntilNextBeat();
 static bool IsButtonHoldEventOrDoubleTapEvent(ButtonEvent& button_event);
+static void HandleEncoderRotationEvent(
+    EncoderRotationEvent& encoder_rotation_event);
+static void UpdateFxEditPanel();
+static void HandleAdcConversionEvent(AdcConversionEvent& adc_conversion_event);
+static void HandleLoopQuantizationEvent(
+    LoopQuantizationEvent& loop_quantization_event);
+// TODO:
+// 단순 스냅샷 생성 함수들을 하위 모듈 파일로 이동시키기
 static void UpdateAudioEventSnapshotMailbox();
+static TaskStatus UpdateDisplaySnapshotMailbox();
 static TaskStatus FillPanelRenderPayload(RtosPayload_PanelRender& payload);
 static void SetUiStateIdInPanelRenderPayload(
     RtosEnumValue& rtos_enum_value_ui_state_id);
@@ -77,11 +103,24 @@ static TaskStatus FillPanelRenderPayloadNoneParameter(
 static TaskStatus FillDisplaySnapshotLedRenderPayload(
     RtosPayload_LedRender& led);
 
+// TODO:
+// 인자 검사 후 context를 초기화하는 로직을 context로 이동시키기
 static int IsValidInitParams(const StateInitParams* params) {
   return (params != 0) && (params->state_event_queue != 0) &&
          (params->audio_event_snapshot_mailbox != 0) &&
          (params->display_snapshot_mailbox != 0) && (params->hi2c != NULL) &&
-         (params->i2c_mutex != 0) && (params->system_init_event != 0);
+         (params->i2c_mutex != 0) && (params->system_init_event != 0) &&
+         (params->loop_quantization_timer != 0);
+}
+
+void StateTask_LoopQuantizationTimerCallback(void* argument) {
+  RtosMessage_StateEvent event = {
+      .rtos_enum_value_state_event_type =
+          Utils::ToRtosEnumValue(StateEventType::LOOP_QUANTIZATION),
+      .payload = {.loop_quantization = {}}};
+  BaseType_t higherPriorityTaskWoken = pdFALSE;
+  xQueueSendFromISR((QueueHandle_t)context.state_event_queue, &event,
+                    &higherPriorityTaskWoken);
 }
 
 void StateTask_Init(void* argument) {
@@ -96,6 +135,17 @@ void StateTask_Init(void* argument) {
   context.state_event_queue = params->state_event_queue;
   context.display_snapshot_mailbox = params->display_snapshot_mailbox;
   context.audio_event_snapshot_mailbox = params->audio_event_snapshot_mailbox;
+  context.loop_quantization = {
+      .timer = params->loop_quantization_timer,
+  };
+  context.system = {
+      .beats_start_ticks = 0,
+  };
+  context.master_bpm = {
+      .start_recording_ticks = 0,
+      .bpm = 0,
+  };
+
   MakeEmptyDisplaySnapshot(context.last_display_snapshot);
   xQueueOverwrite((QueueHandle_t)context.display_snapshot_mailbox,
                   &context.last_display_snapshot);
@@ -163,6 +213,8 @@ TaskStatus ParseStateEvent(RtosMessage_StateEvent& state_event,
             state_event.payload.adc_conversion.rtos_enum_value_knob_id),
         .adc_value = state_event.payload.adc_conversion.adc_value,
     };
+  } else if (type == StateEventType::LOOP_QUANTIZATION) {
+    state_event_variant = (LoopQuantizationEvent){};
   } else {
     return TASK_STATUS_ERROR;
   }
@@ -180,6 +232,8 @@ static void HandleStateEvent(StateEventVariant& variant) {
           HandleEncoderRotationEvent(event);
         } else if constexpr (std::is_same_v<Event, AdcConversionEvent>) {
           HandleAdcConversionEvent(event);
+        } else if constexpr (std::is_same_v<Event, LoopQuantizationEvent>) {
+          HandleLoopQuantizationEvent(event);
         }
       },
       variant);
@@ -197,48 +251,31 @@ static void HandleButtonEvent(ButtonEvent& event) {
       ParameterUpdater::Update(context.fx_selection, current_page, event);
     }
 
-    TryChangePageIndex(event.id);
-    TryTransitionUiStateMachine(event.id);
-    if (context.ui_state_machine.GetCurrentState()->GetId() ==
-        UiStateMachine::Id::FX_EDIT) {
-      UpdateFxEditPanel();
-    }
-
-    for (auto& entry : context.track_entry) {
-      if (event.id == entry.track_button_id_set.play_record_id ||
-          event.id == entry.track_button_id_set.stop_id) {
-        TryTransitionTrackStateMachine(entry.state_machine, event);
-        break;
-      }
-    }
+    DispatchButtonEventToUiStateMachine(event);
+    DispatchButtonEventToTrackStateMachine(event);
   } else if (IsButtonHoldEventOrDoubleTapEvent(event)) {
     for (auto& entry : context.track_entry) {
       if (event.id == entry.track_button_id_set.stop_id) {
-        // 정지 버튼을 꾹 눌렀으므로 트랙을 초기화해야함
         entry.state_machine.TryTransition(
-            TrackStateMachine::ActionId::ENTER_RESET);
+            TrackStateMachine::ActionId::ENTER_RESET,
+            TrackStateMachine::TransitionCondition::NONE);
         break;
       }
     }
   }
-}
-
-static void HandleEncoderRotationEvent(EncoderRotationEvent& event) {
-  Page& current_page =
-      context.ui_state_machine.GetCurrentState()->GetCurrentPage();
-  ParameterUpdater::Update(context.fx_selection, current_page, event);
-  if (context.ui_state_machine.GetCurrentState()->GetId() ==
-      UiStateMachine::Id::FX_EDIT) {
-    UpdateFxEditPanel();
-  }
-}
-
-static void HandleAdcConversionEvent(AdcConversionEvent& event) {
-  ParameterUpdater::Update(event);
 }
 
 static bool IsButtonPressedEvent(ButtonEvent& event) {
   return event.state == ButtonState::PRESSED;
+}
+
+static void DispatchButtonEventToUiStateMachine(ButtonEvent& event) {
+  TryChangePageIndex(event.id);
+  TryTransitionUiStateMachine(event.id);
+  if (context.ui_state_machine.GetCurrentState()->GetId() ==
+      UiStateMachine::Id::FX_EDIT) {
+    UpdateFxEditPanel();
+  }
 }
 
 static void TryChangePageIndex(ButtonId id) {
@@ -276,20 +313,198 @@ static void TryTransitionUiStateMachine(ButtonId id) {
   }
 }
 
-/**
- * 버튼에 매핑된 전이 이벤트가 있는지 확인 후 전이
- */
-static TaskStatus TryTransitionTrackStateMachine(
-    TrackStateMachine::StateMachine& track_state_machine,
-    ButtonEvent& button_event) {
-  TrackStateMachine::ActionId action_id =
-      ButtonToTrackActionMap::Get(button_event.id);
-  if (action_id == TrackStateMachine::ActionId::NONE) {
-    return TASK_STATUS_ERROR;
+static void DispatchButtonEventToTrackStateMachine(ButtonEvent& event) {
+  for (auto& entry : context.track_entry) {
+    if (event.id == entry.track_button_id_set.play_record_id ||
+        event.id == entry.track_button_id_set.stop_id) {
+      TrackStateMachine::ActionId action_id =
+          ButtonToTrackActionMap::Get(event.id);
+      TrackStateMachine::TransitionCondition transition_condition =
+          GetTrackStateTransitionCondition(entry);
+
+      TransitionTrackStateMachine(entry, action_id, transition_condition);
+    }
+  }
+}
+
+static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
+    const TrackEntry& my_track_entry) {
+  constexpr uint8_t OTHER_TRACK_COUNT = TRACK_COUNT - 1;
+  MutableEnumMap<TrackStateMachine::Id, std::uint8_t> other_track_id_counts;
+  for (const TrackEntry& track_entry : context.track_entry) {
+    if (&track_entry == &my_track_entry) {
+      continue;
+    }
+    TrackStateMachine::Id id =
+        track_entry.state_machine.GetCurrentState()->GetId();
+    other_track_id_counts[id]++;
   }
 
-  track_state_machine.TryTransition(action_id);
-  return TASK_STATUS_OK;
+  if (other_track_id_counts[TrackStateMachine::Id::IDLE] == OTHER_TRACK_COUNT) {
+    return TrackStateMachine::TransitionCondition::ALL_IDLE_TRACK;
+  }
+  if (other_track_id_counts[TrackStateMachine::Id::IDLE] +
+          other_track_id_counts[TrackStateMachine::Id::STOPPED] ==
+      OTHER_TRACK_COUNT) {
+    return TrackStateMachine::TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK;
+  }
+  if (other_track_id_counts[TrackStateMachine::Id::IDLE] +
+          other_track_id_counts[TrackStateMachine::Id::STOPPED] +
+          other_track_id_counts[TrackStateMachine::Id::PLAYING] ==
+      OTHER_TRACK_COUNT) {
+    return TrackStateMachine::TransitionCondition::OTHER_TRACK_PLAYING;
+  }
+
+  if (other_track_id_counts[TrackStateMachine::Id::IDLE] +
+          other_track_id_counts[TrackStateMachine::Id::RECORDING] ==
+      OTHER_TRACK_COUNT) {
+    return TrackStateMachine::TransitionCondition::OTHER_TRACK_FIRST_RECORDING;
+  }
+
+  if (other_track_id_counts[TrackStateMachine::Id::RESERVED_RECORDING] +
+          other_track_id_counts[TrackStateMachine::Id::RECORDING] +
+          other_track_id_counts[TrackStateMachine::Id::RESERVED_PLAYING] +
+          other_track_id_counts[TrackStateMachine::Id::RESERVED_STOPPING] ==
+      1) {
+    return TrackStateMachine::TransitionCondition::OTHER_TRACK_RECORDING;
+  }
+
+  if (other_track_id_counts[TrackStateMachine::Id::OVERDUBBING] == 1) {
+    return TrackStateMachine::TransitionCondition::OTHER_TRACK_OVERDUBBING;
+  }
+  return TrackStateMachine::TransitionCondition::NONE;
+}
+
+static void TransitionTrackStateMachine(
+    TrackEntry& track_entry, TrackStateMachine::ActionId action_id,
+    TrackStateMachine::TransitionCondition transition_condition) {
+  TrackStateMachine::Id id =
+      track_entry.state_machine.GetCurrentState()->GetId();
+  TrackStateMachine::Id next_state_id =
+      track_entry.state_machine.GetCurrentState()->GetNextStateIdFrom(
+          action_id, transition_condition);
+
+  if (TrackStateMachine::IsReservation(next_state_id)) {
+    TryStartLoopQuantizationTimer(track_entry, action_id, transition_condition);
+  }
+
+  if (id == TrackStateMachine::Id::IDLE) {
+    if (transition_condition ==
+        TrackStateMachine::TransitionCondition::OTHER_TRACK_FIRST_RECORDING) {
+      // 최초 녹음 중인 트랙의 녹음을 끝내고 BPM 계산
+      TransitionRecordingOrOverdubbingTrackTo(TrackStateMachine::Id::PLAYING);
+      CalculateMasterBpm();
+    } else if (transition_condition == TrackStateMachine::TransitionCondition::
+                                           OTHER_TRACK_OVERDUBBING) {
+      // 오버더빙 중인 트랙의 오버더빙을 끝내기
+      TransitionRecordingOrOverdubbingTrackTo(TrackStateMachine::Id::RECORDING);
+    }
+  } else if (id == TrackStateMachine::Id::RECORDING &&
+             transition_condition ==
+                 TrackStateMachine::TransitionCondition::ALL_IDLE_TRACK) {
+    // 최초 녹음 종료 시 BPM 계산
+    CalculateMasterBpm();
+  } else if (id == TrackStateMachine::Id::PLAYING &&
+             transition_condition == TrackStateMachine::TransitionCondition::
+                                         OTHER_TRACK_RECORDING) {
+    TransitionRecordingOrOverdubbingTrackTo(
+        TrackStateMachine::Id::RESERVED_PLAYING);
+  }
+
+  // 모든 트랙이 Inactive일 때 이번 전이로 인해 트랙의 Id가 Inactive에서
+  // Active로 바뀐다면 마디 시작 틱을 기록
+  if (transition_condition ==
+          TrackStateMachine::TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK &&
+      TrackStateMachine::IsInactive(id) &&
+      TrackStateMachine::IsActive(next_state_id)) {
+    context.system.beats_start_ticks = osKernelGetTickCount();
+  }
+
+  track_entry.state_machine.Transition(next_state_id);
+}
+
+static void TransitionRecordingOrOverdubbingTrackTo(
+    TrackStateMachine::Id next_state_id) {
+  TrackEntry* found_track = std::find_if(
+      context.track_entry.begin(), context.track_entry.end(), [](auto& entry) {
+        TrackStateMachine::Id id =
+            entry.state_machine.GetCurrentState()->GetId();
+        return id == TrackStateMachine::Id::RECORDING ||
+               id == TrackStateMachine::Id::OVERDUBBING;
+      });
+  if (found_track != nullptr) {
+    found_track->state_machine.Transition(next_state_id);
+  }
+}
+
+static void CalculateMasterBpm() {
+  /**
+   * bpm = beat * 60(s) / time, beat = {1, 2, 4, 8, ... }
+   * 0.25초보다 긴 트랙을 녹음하게 되는 경우 허용 범위 내의 BPM을 무조건 찾게
+   * 됨.
+   * TODO:
+   * 0.25초보다 짧은 트랙을 녹음하게 되는 경우 올바른 BPM 계산이 되지 않음
+   * 이건 녹음 상태 전이 시 검사하기.
+   */
+  TickType_t elapsed_recording_ticks =
+      osKernelGetTickCount() - context.master_bpm.start_recording_ticks;
+
+  if (elapsed_recording_ticks < pdMS_TO_TICKS(TRACK_MIN_DURATION_MS)) {
+    context.master_bpm.bpm = MASTER_BPM_MAX;
+    return;
+  }
+
+  constexpr std::array<uint8_t, 6> beats = {1, 2, 4, 8, 16, 32};
+  for (auto beat : beats) {
+    float bpm = (float)(beat * pdMS_TO_TICKS(60000)) / elapsed_recording_ticks;
+    if (MASTER_BPM_MIN <= bpm && MASTER_BPM_MAX >= bpm) {
+      context.master_bpm.bpm = bpm;
+      break;
+    }
+  }
+}
+
+static void TryStartLoopQuantizationTimer(
+    const TrackEntry& entry, TrackStateMachine::ActionId action_id,
+    TrackStateMachine::TransitionCondition transition_condition) {
+  entry.state_machine.GetContext().transition_reservation = {
+      .action_id = action_id,
+      .transition_condition = transition_condition,
+  };
+  if (xTimerIsTimerActive((TimerHandle_t)context.loop_quantization.timer)) {
+    TickType_t wait_ticks = GetTicksUntilNextBeat();
+    osTimerStart(context.loop_quantization.timer, wait_ticks);
+  }
+}
+
+static TickType_t GetTicksUntilNextBeat() {
+  // ALL_IDLE_OR_STOPPED 조건에서 아무 트랙이나 최초로 PLAYING이나 RECORDING
+  // 상태가 된 틱을 기억하고, BPM에 따라 한 마디의 길이를 틱으로 변환 후 다음
+  // 마디가 시작되는 틱을 계산
+  //
+  // ex. bpm이 120이고, 현재 한 박의 0.3초 정도 재생중이면,
+  // 다음 박의 시작까지 기다려야 할 0.2초 분량의 틱을 반환함.
+  TickType_t now_ticks = osKernelGetTickCount();
+  TickType_t total_beats_ticks =
+      pdMS_TO_TICKS(context.master_bpm.bpm / 60.0 * 1000.0);
+  TickType_t elapsed_beats_ticks =
+      (now_ticks - context.system.beats_start_ticks) % total_beats_ticks;
+  return now_ticks + total_beats_ticks - elapsed_beats_ticks;
+}
+
+static bool IsButtonHoldEventOrDoubleTapEvent(ButtonEvent& event) {
+  return event.state == ButtonState::HOLD ||
+         event.state == ButtonState::DOUBLE_TAP;
+}
+
+static void HandleEncoderRotationEvent(EncoderRotationEvent& event) {
+  Page& current_page =
+      context.ui_state_machine.GetCurrentState()->GetCurrentPage();
+  ParameterUpdater::Update(context.fx_selection, current_page, event);
+  if (context.ui_state_machine.GetCurrentState()->GetId() ==
+      UiStateMachine::Id::FX_EDIT) {
+    UpdateFxEditPanel();
+  }
 }
 
 static void UpdateFxEditPanel() {
@@ -309,9 +524,27 @@ static void UpdateFxEditPanel() {
       });
 }
 
-static bool IsButtonHoldEventOrDoubleTapEvent(ButtonEvent& event) {
-  return event.state == ButtonState::HOLD ||
-         event.state == ButtonState::DOUBLE_TAP;
+static void HandleAdcConversionEvent(AdcConversionEvent& event) {
+  ParameterUpdater::Update(event);
+}
+
+/**
+ * 타이머에 의해 발생한 loop quantization(loop sync) 요청을 처리한다.
+ */
+static void HandleLoopQuantizationEvent(
+    LoopQuantizationEvent& loop_quantization_event) {
+  for (TrackEntry& track_entry : context.track_entry) {
+    TrackStateMachine::TransitionReservation& transition_reservation =
+        track_entry.state_machine.GetContext().transition_reservation;
+    track_entry.state_machine.TryTransition(
+        transition_reservation.action_id,
+        transition_reservation.transition_condition);
+
+    transition_reservation = {
+        .action_id = TrackStateMachine::ActionId::NONE,
+        .transition_condition = TrackStateMachine::TransitionCondition::NONE,
+    };
+  }
 }
 
 static TaskStatus UpdateDisplaySnapshotMailbox() {

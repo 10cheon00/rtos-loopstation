@@ -26,11 +26,15 @@ typedef struct {
 } AdcConversionPayload;
 
 typedef struct {
+} LoopQuantizationPayload;
+
+typedef struct {
   RtosEnumValue rtos_enum_value_state_event_type;
   union {
     ButtonPayload button;
     EncoderRotationPayload encoder_rotation;
     AdcConversionPayload adc_conversion;
+    LoopQuantizationPayload loop_quantization;
   } payload;
 } RtosMessage_StateEvent;
 

@@ -13,6 +13,7 @@ typedef struct {
   osMessageQueueId_t state_event_queue;
   QueueHandle_t display_snapshot_mailbox;
   QueueHandle_t audio_event_snapshot_mailbox;
+  osTimerId_t loop_quantization_timer;
   I2C_HandleTypeDef* hi2c;
   osMutexId_t i2c_mutex;
   osEventFlagsId_t system_init_event;

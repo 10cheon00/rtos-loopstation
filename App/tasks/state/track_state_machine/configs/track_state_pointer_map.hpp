@@ -2,74 +2,86 @@
 #define TRACK_STATE_POINTER_MAP_HPP
 
 #include "track_state.hpp"
+#include "track_state_action_id.hpp"
+#include "track_state_id.hpp"
+#include "track_state_transition_condition.hpp"
 
 namespace TrackStatePointerMap {
 
 using namespace TrackStateMachine;
 
+// TODO:
+// UI 상태 머신과 용어 일치시키기
 using TrackStatePointer = State*;
 
 TrackStatePointer Get(Id id);
 
-}  // namespace TrackStatePointerMap
-
-namespace TrackStatePointerMap {
 namespace TrackStateClass {
 
 using namespace TrackStateMachine;
 
 class IdleState : public State {
  public:
-  IdleState()
-      : State(Id::IDLE,
-              {{ActionId::NONE, Id::IDLE},
-               {ActionId::ENTER_RECORD_PLAY, Id::RECORDING},
-               {ActionId::ENTER_STOP, Id::IDLE}}) {}
+  explicit IdleState();
 
   void OnEnter(Context& context) override {}
 };
 
 class RecordingState : public State {
  public:
-  RecordingState()
-      : State(Id::RECORDING,
-              {{ActionId::NONE, Id::RECORDING},
-               {ActionId::ENTER_RECORD_PLAY, Id::PLAYING},
-               {ActionId::ENTER_STOP, Id::STOPPED}}) {}
+  RecordingState();
 
   void OnEnter(Context& context) override {}
 };
 
 class PlayingState : public State {
  public:
-  PlayingState()
-      : State(Id::PLAYING,
-              {{ActionId::NONE, Id::PLAYING},
-               {ActionId::ENTER_RECORD_PLAY, Id::OVERDUBBING},
-               {ActionId::ENTER_STOP, Id::STOPPED}}) {}
+  PlayingState();
 
   void OnEnter(Context& context) override {}
 };
 
 class StoppedState : public State {
  public:
-  StoppedState()
-      : State(Id::STOPPED,
-              {{ActionId::NONE, Id::STOPPED},
-               {ActionId::ENTER_RECORD_PLAY, Id::PLAYING},
-               {ActionId::ENTER_STOP, Id::STOPPED},
-               {ActionId::ENTER_RESET, Id::IDLE}}) {}
+  StoppedState();
 
   void OnEnter(Context& context) override {}
 };
 
 class OverdubbingState : public State {
  public:
-  OverdubbingState()
-      : State(Id::OVERDUBBING,
-              {{ActionId::NONE, Id::OVERDUBBING},
-               {ActionId::ENTER_RECORD_PLAY, Id::PLAYING},
-               {ActionId::ENTER_STOP, Id::STOPPED}}) {}
+  OverdubbingState();
+
+  void OnEnter(Context& context) override {}
+};
+
+/**
+ * IDLE -> RECORDING 상태 전이를 예약함을 나타내는 중간 상태
+ */
+class ReservedRecordingState : public State {
+ public:
+  ReservedRecordingState();
+
+  void OnEnter(Context& context) override {}
+};
+
+class ReservedStoppingState : public State {
+ public:
+  ReservedStoppingState();
+
+  void OnEnter(Context& context) override {}
+};
+
+class ReservedPlayingState : public State {
+ public:
+  ReservedPlayingState();
+
+  void OnEnter(Context& context) override {}
+};
+
+class ReservedOverdubbingState : public State {
+ public:
+  ReservedOverdubbingState();
 
   void OnEnter(Context& context) override {}
 };
