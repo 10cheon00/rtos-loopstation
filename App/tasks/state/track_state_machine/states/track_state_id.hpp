@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "id.h"
+#include "track_config.h"
 #include "utils.hpp"
 
 namespace TrackStateMachine {
@@ -37,16 +38,18 @@ inline bool IsActive(Id id) {
 inline bool IsInactive(Id id) { return !IsActive(id); }
 
 inline constexpr Id RESERVATION_IDS[] = {
-  Id::RESERVED_RECORDING,
-  Id::RESERVED_PLAYING,
-  Id::RESERVED_STOPPING,
-  Id::RESERVED_OVERDUBBING,
+    Id::RESERVED_RECORDING,
+    Id::RESERVED_PLAYING,
+    Id::RESERVED_STOPPING,
+    Id::RESERVED_OVERDUBBING,
 };
 
 inline bool IsReservation(Id id) {
   return std::find(std::begin(RESERVATION_IDS), std::end(RESERVATION_IDS),
                    id) != std::end(RESERVATION_IDS);
 }
+
+using TrackIdArray = std::array<Id, TRACK_COUNT>;
 
 }  // namespace TrackStateMachine
 

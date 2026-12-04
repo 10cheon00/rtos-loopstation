@@ -7,6 +7,7 @@
 #include "rtos_enum_value.h"
 #include "rtos_parameter_copy.h"
 #include "track_config.h"
+#include "fx_config.h"
 
 #define DISPLAY_COMMAND_QUEUE_TIMEOUT_500MS (500UL)
 #define DISPLAY_PANEL_LABEL_CAPACITY 16
@@ -37,8 +38,8 @@ typedef struct {
 } RtosPayload_PanelRender;
 
 typedef struct {
-  bool ifx_states[3];
-  bool tfx_states[3];
+  bool ifx_states[FX_COUNT];
+  bool tfx_states[FX_COUNT];
   RtosEnumValue rtos_enum_value_track_states[TRACK_COUNT];
 } RtosPayload_LedRender;
 
