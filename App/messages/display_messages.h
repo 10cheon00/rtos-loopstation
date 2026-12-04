@@ -10,7 +10,8 @@
 #include "fx_config.h"
 
 #define DISPLAY_COMMAND_QUEUE_TIMEOUT_500MS (500UL)
-#define DISPLAY_PANEL_LABEL_CAPACITY 16
+#define DISPLAY_PANEL_LABEL_CAPACITY ((size_t) 16U
+#define DISPLAY_PAGE_SLOT_COUNT ((size_t)4U)
 
 typedef struct {
   RtosParameterCopy rtos_parameter_copy;
@@ -34,7 +35,7 @@ typedef struct {
   RtosEnumValue rtos_enum_value_ui_state;
   char label[DISPLAY_PANEL_LABEL_CAPACITY];
   RtosEnumValue rtos_enum_value_page_navigation_bitset;
-  RtosPayload_PageSlotRender page_slots[4];
+  RtosPayload_PageSlotRender page_slots[DISPLAY_PAGE_SLOT_COUNT];
 } RtosPayload_PanelRender;
 
 typedef struct {

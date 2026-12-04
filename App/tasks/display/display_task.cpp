@@ -1,7 +1,9 @@
 #include "display_task.h"
 
 #include <array>
+#include <bitset>
 #include <cstdbool>
+#include <variant>
 
 #include "cmsis_os2.h"
 #include "display_initparams.h"
@@ -13,12 +15,17 @@
 #include "mcp23017.hpp"
 #include "mcp23017_gpio_id.hpp"
 #include "mcp23017_gpio_map.hpp"
+#include "menu_icon_encoding.hpp"
 #include "page.hpp"
+#include "page_navigation_bitset.hpp"
+#include "page_slot.hpp"
+#include "page_slot_type.hpp"
 #include "parameter.hpp"
 #include "system_init_event_flag.hpp"
 #include "track_config.h"
 #include "track_state_id.hpp"
 #include "ui_renderer.hpp"
+#include "ui_state_id.hpp"
 #include "ui_state_label_map.hpp"
 #include "utils.hpp"
 #include "xl5050_rgbw.hpp"
@@ -31,19 +38,33 @@ using FxStateArray = std::array<bool, FX_COUNT>;
 
 using FxGpioArray = std::array<Mcp23017::GpioId, FX_COUNT>;
 
-static constexpr FxGpioArray ifx_gpios = {
+static constexpr FxGpioArray ifx_gpio_ids = {
     Mcp23017::GpioId::LED_IFX_A,
     Mcp23017::GpioId::LED_IFX_B,
     Mcp23017::GpioId::LED_IFX_C,
 };
 
-static constexpr FxGpioArray tfx_gpios = {
+static constexpr FxGpioArray tfx_gpio_ids = {
     Mcp23017::GpioId::LED_TFX_A,
     Mcp23017::GpioId::LED_TFX_B,
     Mcp23017::GpioId::LED_TFX_C,
 };
 
-struct PanelSnapshot {};
+struct MenuSlotSnapshot {
+
+};
+
+struct ParameterSlotSnapshot {
+
+};
+
+using PageSlotSnapshotVariant = std::variant<MenuSlotSnapshot, ParameterSlotSnapshot, std::monostate>;
+
+struct PanelSnapshot {
+  char panel_label[DISPLAY_PANEL_LABEL_CAPACITY];
+  PageNavigationBitset page_nagivation_bitset;
+  PageSlotVariant page_slot_variants[DISPLAY_PAGE_SLOT_COUNT];
+};
 
 struct LedSnapshot {
   FxStateArray ifx_states;
@@ -62,6 +83,8 @@ static void Run(void);
 static void ParseDisplaySnapshot(RtosMessage_DisplaySnapshot& display_snapshot,
                                  PanelSnapshot& panel_snapshot,
                                  LedSnapshot& led_snapshot);
+static void ParsePageSlot(RtosPayload_PageSlotRender& rtos_payload_page_slot,
+                          PageSlotVariant& page_slot_variant);
 static TaskStatus HandlePanelSnapshot(PanelSnapshot& payload);
 static TaskStatus HandleLedSnapshot(LedSnapshot& payload);
 static TaskStatus RenderFxLed(bool is_on, Mcp23017::GpioId gpio_id);
@@ -127,6 +150,16 @@ static void Run(void) {
 static void ParseDisplaySnapshot(RtosMessage_DisplaySnapshot& display_snapshot,
                                  PanelSnapshot& panel_snapshot,
                                  LedSnapshot& led_snapshot) {
+  panel_snapshot.ui_state_id = Utils::FromRtosEnumValue<UiStateMachine::Id>(
+      display_snapshot.panel.rtos_enum_value_ui_state);
+  for (std::size_t i = 0; i < DISPLAY_PANEL_LABEL_CAPACITY; i++) {
+    panel_snapshot.panel_label[i] = display_snapshot.panel.label[i];
+  }
+  for (std::size_t i = 0; i < DISPLAY_PAGE_SLOT_COUNT; i++) {
+    ParsePageSlot(display_snapshot.panel.page_slots[i],
+                  panel_snapshot.page_slots[i]);
+  }
+
   for (std::size_t i = 0; i < FX_COUNT; i++) {
     led_snapshot.ifx_states[i] = display_snapshot.led.ifx_states[i];
     led_snapshot.tfx_states[i] = display_snapshot.led.tfx_states[i];
@@ -134,6 +167,21 @@ static void ParseDisplaySnapshot(RtosMessage_DisplaySnapshot& display_snapshot,
   for (std::size_t i = 0; i < TRACK_COUNT; i++) {
     led_snapshot.track_ids[i] = Utils::FromRtosEnumValue<TrackStateMachine::Id>(
         display_snapshot.led.rtos_enum_value_track_states[i]);
+  }
+}
+
+static void ParsePageSlot(RtosPayload_PageSlotRender& rtos_payload_page_slot,
+                          PageSlotVariant& page_slot_variant) {
+  PageSlotType type = Utils::FromRtosEnumValue<PageSlotType>(
+      rtos_payload_page_slot.rtos_enum_value_page_slot_type);
+  if (type == PageSlotType::MENU) {
+    MenuIconEncoding menu_icon_encoding =
+        Utils::FromRtosEnumValue<MenuIconEncoding>(
+            rtos_payload_page_slot.data.menu
+                .rtos_enum_value16_menu_icon_encoding);
+
+    page_slot_variant = MenuSlot(menu_icon_encoding, UiStateMachine::Id::NONE, );
+  } else if (type == PageSlotType::PARAMETER) {
   }
 }
 
@@ -184,14 +232,14 @@ static void RenderFxLedStateIfChanged(FxStateArray& ifx_states,
   for (std::size_t i = 0; i < ifx_states.size(); i++) {
     if (last_ifx_states[i] != ifx_states[i]) {
       last_ifx_states[i] = ifx_states[i];
-      RenderFxLed(ifx_states[i], ifx_gpios[i]);
+      RenderFxLed(ifx_states[i], ifx_gpio_ids[i]);
     }
   }
 
   for (std::size_t i = 0; i < tfx_states.size(); i++) {
     if (last_tfx_states[i] != tfx_states[i]) {
       last_tfx_states[i] = tfx_states[i];
-      RenderFxLed(tfx_states[i], tfx_gpios[i]);
+      RenderFxLed(tfx_states[i], tfx_gpio_ids[i]);
     }
   }
 }
