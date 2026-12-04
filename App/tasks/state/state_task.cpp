@@ -12,6 +12,7 @@
 #include "cmsis_os2.h"
 #include "display_messages.h"
 #include "encoder_id.hpp"
+#include "event_snapshot_updater.hpp"
 #include "fx_page_group_map.hpp"
 #include "fx_parameter_store.hpp"
 #include "knob_id.hpp"
@@ -47,7 +48,6 @@
 
 static StateTask::Context context;
 
-static void MakeEmptyDisplaySnapshot(RtosMessage_DisplaySnapshot& snapshot);
 static void Run(void);
 static TaskStatus ParseStateEvent(RtosMessage_StateEvent& state_event,
                                   StateEventVariant& state_event_variant);
@@ -79,31 +79,9 @@ static void UpdateFxEditPanel();
 static void HandleAdcConversionEvent(AdcConversionEvent& adc_conversion_event);
 static void HandleLoopQuantizationEvent(
     LoopQuantizationEvent& loop_quantization_event);
-// TODO:
-// 단순 스냅샷 생성 함수들을 하위 모듈 파일로 이동시키기
-static void UpdateAudioEventSnapshotMailbox();
-static TaskStatus UpdateDisplaySnapshotMailbox();
-static TaskStatus FillPanelRenderPayload(RtosPayload_PanelRender& payload);
-static void SetUiStateIdInPanelRenderPayload(
-    RtosEnumValue& rtos_enum_value_ui_state_id);
-static void SetPageNavigationBitsetInPanelRenderPayload(
-    RtosEnumValue& rtos_enum_value_page_navigation_bitset);
-static TaskStatus CopyPanelSlotsToPanelRenderPayload(
-    RtosPayload_PageSlotRender (&page_slots)[4]);
-static void SetPanelRenderPayloadPageSlotType(
-    RtosPayload_PageSlotRender& payload, PageSlotVariant& slot);
-static void FillPanelRenderPayloadMenu(RtosPayload_PageSlotRender& payload,
-                                       MenuSlot& slot);
-static TaskStatus FillPanelRenderPayloadParameter(
-    RtosPayload_PageSlotRender& payload, ParameterSlot& slot);
-static TaskStatus FillPanelRenderPayloadSystemParameter(
-    RtosPayload_PageSlotRender& payload, ParameterSlot& slot);
-static TaskStatus FillPanelRenderPayloadFxParameter(
-    RtosPayload_PageSlotRender& payload, ParameterSlot& slot);
-static TaskStatus FillPanelRenderPayloadNoneParameter(
-    RtosPayload_PageSlotRender& payload, ParameterSlot& slot);
-static TaskStatus FillDisplaySnapshotLedRenderPayload(
-    RtosPayload_LedRender& led);
+static void SendEventSnapshotToMailBox(
+    RtosMessage_DisplaySnapshot& display_snapshot,
+    RtosMessage_AudioEventSnapshot& audio_event_snapshot);
 
 void StateTask_LoopQuantizationTimerCallback(void* argument) {
   RtosMessage_StateEvent event = {
@@ -126,9 +104,10 @@ void StateTask_Init(void* argument) {
 
   StateTask::InitContext(context, params);
 
-  MakeEmptyDisplaySnapshot(context.event.last_display_snapshot);
-  xQueueOverwrite((QueueHandle_t)context.event.display_snapshot_mailbox,
-                  &context.event.last_display_snapshot);
+  // TODO: 각 큐에 초기값 넣어두기
+  // MakeEmptyDisplaySnapshot(context.event.last_display_snapshot);
+  // xQueueOverwrite((QueueHandle_t)context.event.display_snapshot_mailbox,
+  //                 &context.event.last_display_snapshot);
 
   osEventFlagsWait(params->system_init_event, SystemInitEventFlag::Inited,
                    osFlagsWaitAll | osFlagsNoClear, osWaitForever);
@@ -140,6 +119,9 @@ void Run(void) {
   osStatus_t os_status;
   TaskStatus task_status;
   StateEventVariant state_event_variant;
+  RtosMessage_DisplaySnapshot display_snapshot;
+  RtosMessage_AudioEventSnapshot audio_event_snapshot;
+  TrackStateMachine::TrackIdArray track_ids;
   for (;;) {
     // WaitForStateEvent
     os_status = osMessageQueueGet(context.event.state_event_queue, &state_event,
@@ -151,8 +133,17 @@ void Run(void) {
       }
       HandleStateEvent(state_event_variant);
 
-      UpdateDisplaySnapshotMailbox();
-      UpdateAudioEventSnapshotMailbox();
+      EventSnapshotUpdater::UpdateDisplaySnapshot(display_snapshot);
+
+      std::transform(
+          context.track_entries.begin(), context.track_entries.end(),
+          track_ids.begin(), [](auto& track_entry) {
+            return track_entry.state_machine.GetCurrentState()->GetId();
+          });
+
+      EventSnapshotUpdater::UpdateAudioEventSnapshot(audio_event_snapshot,
+                                                     track_ids);
+      SendEventSnapshotToMailBox(display_snapshot, audio_event_snapshot);
     }
   }
 }
@@ -520,196 +511,10 @@ static void HandleLoopQuantizationEvent(
   }
 }
 
-static TaskStatus UpdateDisplaySnapshotMailbox() {
-  RtosMessage_DisplaySnapshot snapshot{};
-  MakeEmptyDisplaySnapshot(snapshot);
-
-  TaskStatus panel_copied = FillPanelRenderPayload(snapshot.panel);
-  TaskStatus led_copied = FillDisplaySnapshotLedRenderPayload(snapshot.led);
-  if (panel_copied == TASK_STATUS_OK && led_copied == TASK_STATUS_OK) {
-    context.event.last_display_snapshot = snapshot;
-  }
-
-  xQueueOverwrite((QueueHandle_t)context.event.display_snapshot_mailbox,
-                  &context.event.last_display_snapshot);
-  return TASK_STATUS_OK;
-}
-
-static void MakeEmptyDisplaySnapshot(RtosMessage_DisplaySnapshot& snapshot) {
-  snapshot.panel.rtos_enum_value_ui_state =
-      Utils::ToRtosEnumValue(UiStateMachine::Id::NONE);
-  snapshot.panel.rtos_enum_value_page_navigation_bitset =
-      PageNavigationBitset{}.ToRtosEnumValue();
-  for (auto& slot : snapshot.panel.page_slots) {
-    slot.rtos_enum_value_page_slot_type =
-        Utils::ToRtosEnumValue(PageSlotType::NONE);
-    slot.data.parameter.rtos_parameter_copy.rtos_enum_value_parameter_type =
-        Utils::ToRtosEnumValue(ParameterType::NONE);
-    slot.data.parameter.label = "";
-  }
-  for (uint8_t i = 0; i < 3; i++) {
-    snapshot.led.ifx_states[i] = false;
-    snapshot.led.tfx_states[i] = false;
-  }
-  for (auto& state : snapshot.led.rtos_enum_value_track_states) {
-    state = Utils::ToRtosEnumValue(TrackStateMachine::Id::NONE);
-  }
-}
-
-static TaskStatus FillPanelRenderPayload(RtosPayload_PanelRender& payload) {
-  SetUiStateIdInPanelRenderPayload(payload.rtos_enum_value_ui_state);
-  const auto& label = context.ui_state_machine.GetCurrentState()->GetLabel();
-  std::snprintf(payload.label, sizeof(payload.label), "%s", label.data());
-  SetPageNavigationBitsetInPanelRenderPayload(
-      payload.rtos_enum_value_page_navigation_bitset);
-  return CopyPanelSlotsToPanelRenderPayload(payload.page_slots);
-}
-
-static void SetUiStateIdInPanelRenderPayload(
-    RtosEnumValue& rtos_enum_value_ui_state_id) {
-  rtos_enum_value_ui_state_id = Utils::ToRtosEnumValue(
-      context.ui_state_machine.GetCurrentState()->GetId());
-}
-
-static void SetPageNavigationBitsetInPanelRenderPayload(
-    RtosEnumValue& rtos_enum_value_page_navigation_bitset) {
-  PageNavigationBitset bitset;
-  if (context.ui_state_machine.GetCurrentState()->CanDecreasePageIndex()) {
-    bitset |= PageNavigation::LEFT_ARROW;
-  }
-  if (context.ui_state_machine.GetCurrentState()->CanIncreasePageIndex()) {
-    bitset |= PageNavigation::RIGHT_ARROW;
-  }
-  rtos_enum_value_page_navigation_bitset = bitset.ToRtosEnumValue();
-}
-
-static TaskStatus CopyPanelSlotsToPanelRenderPayload(
-    RtosPayload_PageSlotRender (&page_slots)[4]) {
-  Page& page = context.ui_state_machine.GetCurrentState()->GetCurrentPage();
-  for (std::uint8_t i = 0; i < static_cast<std::uint8_t>(SlotIndex::COUNT);
-       i++) {
-    SlotIndex slot_index = static_cast<SlotIndex>(i);
-    PageSlotVariant& slot = page.GetAt(slot_index);
-    SetPanelRenderPayloadPageSlotType(page_slots[i], slot);
-
-    if (std::holds_alternative<MenuSlot>(slot)) {
-      FillPanelRenderPayloadMenu(page_slots[i], std::get<MenuSlot>(slot));
-    } else if (std::holds_alternative<ParameterSlot>(slot)) {
-      if (FillPanelRenderPayloadParameter(
-              page_slots[i], std::get<ParameterSlot>(slot)) != TASK_STATUS_OK) {
-        return TASK_STATUS_ERROR;
-      }
-    }
-  }
-  return TASK_STATUS_OK;
-}
-
-static void SetPanelRenderPayloadPageSlotType(
-    RtosPayload_PageSlotRender& payload, PageSlotVariant& slot) {
-  payload.rtos_enum_value_page_slot_type =
-      Utils::ToRtosEnumValue(GetPageSlotType(slot));
-}
-
-static void FillPanelRenderPayloadMenu(RtosPayload_PageSlotRender& payload,
-                                       MenuSlot& slot) {
-  payload.data.menu = (RtosPayload_MenuRender){
-      .rtos_enum_value16_menu_icon_encoding =
-          Utils::ToRtosEnumValue(slot.GetIconEncoding()),
-      .label = slot.GetLabel()};
-}
-
-static TaskStatus FillPanelRenderPayloadParameter(
-    RtosPayload_PageSlotRender& payload, ParameterSlot& slot) {
-  if (std::holds_alternative<SystemParameterRef>(slot.GetParameterRef())) {
-    return FillPanelRenderPayloadSystemParameter(payload, slot);
-  } else if (std::holds_alternative<FxParameterRef>(slot.GetParameterRef())) {
-    return FillPanelRenderPayloadFxParameter(payload, slot);
-  } else {
-    return FillPanelRenderPayloadNoneParameter(payload, slot);
-  }
-}
-
-static TaskStatus FillPanelRenderPayloadSystemParameter(
-    RtosPayload_PageSlotRender& payload, ParameterSlot& slot) {
-  bool copied = false;
-  SystemParameterRef& system_parameter_ref =
-      std::get<SystemParameterRef>(slot.GetParameterRef());
-  Store::SystemParameterStore::GetInstance().WithParameterLocked(
-      system_parameter_ref.id,
-      [&rtos_parameter_copy = payload.data.parameter.rtos_parameter_copy,
-       &copied](auto& parameter) {
-        parameter.ToRtosParameterCopy(rtos_parameter_copy);
-        copied = true;
-      });
-  payload.data.parameter.label = slot.GetLabel();
-  if (!copied) {
-    return TASK_STATUS_ERROR;
-  }
-  return TASK_STATUS_OK;
-}
-
-static TaskStatus FillPanelRenderPayloadFxParameter(
-    RtosPayload_PageSlotRender& payload, ParameterSlot& slot) {
-  bool copied = false;
-  FxParameterRef& fx_parameter_ref =
-      std::get<FxParameterRef>(slot.GetParameterRef());
-  Fx::ParameterId fx_parameter_id = fx_parameter_ref.id;
-  Store::FxParameterStore::GetInstance().WithParameterLocked(
-      context.fx_selection.section, context.fx_selection.slot, fx_parameter_id,
-      [&rtos_parameter_copy = payload.data.parameter.rtos_parameter_copy,
-       &copied](auto& fx_parameter) {
-        fx_parameter.ToRtosParameterCopy(rtos_parameter_copy);
-        copied = true;
-      });
-  payload.data.parameter.label = slot.GetLabel();
-  if (!copied) {
-    return TASK_STATUS_ERROR;
-  }
-  return TASK_STATUS_OK;
-}
-
-static TaskStatus FillPanelRenderPayloadNoneParameter(
-    RtosPayload_PageSlotRender& payload, ParameterSlot& slot) {
-  payload.data.parameter.rtos_parameter_copy.rtos_enum_value_parameter_type =
-      Utils::ToRtosEnumValue(ParameterType::NONE);
-  payload.data.parameter.label = slot.GetLabel();
-  return TASK_STATUS_OK;
-}
-
-static TaskStatus FillDisplaySnapshotLedRenderPayload(
-    RtosPayload_LedRender& led) {
-  bool success = Store::FxParameterStore::GetInstance().GetFxStates(
-      led.ifx_states, led.tfx_states);
-
-  for (std::size_t i = 0; i < context.track_entries.size(); i++) {
-    led.rtos_enum_value_track_states[i] = Utils::ToRtosEnumValue(
-        context.track_entries[i].state_machine.GetCurrentState()->GetId());
-  }
-  if (!success) {
-    return TASK_STATUS_ERROR;
-  }
-  return TASK_STATUS_OK;
-}
-
-static void UpdateAudioEventSnapshotMailbox() {
-  RtosMessage_AudioEventSnapshot audio_event_snapshot = {};
-
-  ParameterModel::Id track_volume_ids[5] = {
-      ParameterModel::Id::TRACK_1_VOLUME, ParameterModel::Id::TRACK_2_VOLUME,
-      ParameterModel::Id::TRACK_3_VOLUME, ParameterModel::Id::TRACK_4_VOLUME,
-      ParameterModel::Id::TRACK_5_VOLUME};
-  for (std::size_t i = 0; i < context.track_entries.size(); i++) {
-    audio_event_snapshot.rtos_enum_value_track_states[i] =
-        Utils::ToRtosEnumValue(
-            context.track_entries[i].state_machine.GetCurrentState()->GetId());
-    ParameterModel::UnsignedRangeValue track_volume =
-        std::get<ParameterModel::UnsignedRangeValue>(
-            Store::SystemParameterStore::GetInstance()
-                .Get(track_volume_ids[i])
-                .GetValueVariant());
-    audio_event_snapshot.rtos_parameter_track_volumes[i] = track_volume.current;
-  }
-
+static void SendEventSnapshotToMailBox(
+    RtosMessage_DisplaySnapshot& display_snapshot,
+    RtosMessage_AudioEventSnapshot& audio_event_snapshot) {
+  xQueueOverwrite(context.event.display_snapshot_mailbox, &display_snapshot);
   xQueueOverwrite(context.event.audio_event_snapshot_mailbox,
                   &audio_event_snapshot);
 }

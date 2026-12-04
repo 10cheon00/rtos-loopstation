@@ -174,6 +174,9 @@ static TaskStatus HandleLedRenderPayload(RtosPayload_LedRender& payload) {
 }
 
 static void UpdateFxLedStateIfChanged(RtosPayload_LedRender& payload) {
+  // TODO:
+  // Fx LED 출력 코드 수정
+  
   // ParameterModel::Parameter ifx_a_state{
   //     payload.rtos_parameter_copy_ifx_a_state};
   // ParameterModel::Parameter tfx_a_state{
