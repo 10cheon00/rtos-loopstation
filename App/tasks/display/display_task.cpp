@@ -7,9 +7,11 @@
 #include "display_initparams.h"
 #include "display_messages.h"
 #include "enum_map.hpp"
+#include "fx_config.h"
 #include "fx_slot.hpp"
 #include "gmg12864_lcd.hpp"
 #include "mcp23017.hpp"
+#include "mcp23017_gpio_id.hpp"
 #include "mcp23017_gpio_map.hpp"
 #include "page.hpp"
 #include "parameter.hpp"
@@ -25,60 +27,48 @@
 #define DISPLAY_RENDER_DELAY_MS (1000UL / DISPLAY_RENDER_FREQEUNCY_HZ)
 #define DISPLAY_RENDER_DELAY_TICKS (pdMS_TO_TICKS(DISPLAY_RENDER_DELAY_MS))
 
+using FxStateArray = std::array<bool, FX_COUNT>;
+
+using FxGpioArray = std::array<Mcp23017::GpioId, FX_COUNT>;
+
+static constexpr FxGpioArray ifx_gpios = {
+    Mcp23017::GpioId::LED_IFX_A,
+    Mcp23017::GpioId::LED_IFX_B,
+    Mcp23017::GpioId::LED_IFX_C,
+};
+
+static constexpr FxGpioArray tfx_gpios = {
+    Mcp23017::GpioId::LED_TFX_A,
+    Mcp23017::GpioId::LED_TFX_B,
+    Mcp23017::GpioId::LED_TFX_C,
+};
+
+struct PanelSnapshot {};
+
+struct LedSnapshot {
+  FxStateArray ifx_states;
+  FxStateArray tfx_states;
+  TrackStateMachine::TrackIdArray track_ids;
+};
+
 static osMessageQueueId_t display_snapshot_mailbox;
 static EnumMap<Fx::Slot, bool> ifx_state_snapshot;
 static EnumMap<Fx::Slot, bool> tfx_state_snapshot;
-static std::array<TrackStateMachine::Id, TRACK_COUNT> track_state_snapshot;
-
-struct TrackLedColorSet {
-  Mcp23017::LedState red;
-  Mcp23017::LedState green;
-  Mcp23017::LedState blue;
-};
-
-static constexpr EnumMap<TrackStateMachine::Id, TrackLedColorSet>
-    track_state_led_color_map{
-        {TrackStateMachine::Id::IDLE,
-         (TrackLedColorSet){
-             Mcp23017::LedState::OFF,
-             Mcp23017::LedState::OFF,
-             Mcp23017::LedState::OFF,
-         }},
-        {TrackStateMachine::Id::RECORDING,
-         (TrackLedColorSet){
-             Mcp23017::LedState::ON,
-             Mcp23017::LedState::OFF,
-             Mcp23017::LedState::OFF,
-         }},
-        {TrackStateMachine::Id::STOPPED,
-         (TrackLedColorSet){
-             Mcp23017::LedState::OFF,
-             Mcp23017::LedState::OFF,
-             Mcp23017::LedState::ON,
-         }},
-        {TrackStateMachine::Id::PLAYING,
-         (TrackLedColorSet){
-             Mcp23017::LedState::OFF,
-             Mcp23017::LedState::ON,
-             Mcp23017::LedState::OFF,
-         }},
-        {TrackStateMachine::Id::OVERDUBBING,
-         (TrackLedColorSet){
-             Mcp23017::LedState::ON,
-             Mcp23017::LedState::ON,
-             Mcp23017::LedState::OFF,
-         }},
-};
+static TrackStateMachine::TrackIdArray last_track_ids;
+static FxStateArray last_ifx_states;
+static FxStateArray last_tfx_states;
 
 static void Run(void);
-static TaskStatus HandlePanelRenderPayload(RtosPayload_PanelRender& payload);
-static TaskStatus HandleLedRenderPayload(RtosPayload_LedRender& payload);
+static void ParseDisplaySnapshot(RtosMessage_DisplaySnapshot& display_snapshot,
+                                 PanelSnapshot& panel_snapshot,
+                                 LedSnapshot& led_snapshot);
+static TaskStatus HandlePanelSnapshot(PanelSnapshot& payload);
+static TaskStatus HandleLedSnapshot(LedSnapshot& payload);
 static TaskStatus RenderFxLed(bool is_on, Mcp23017::GpioId gpio_id);
-static TaskStatus RenderTrackLed(TrackStateMachine::Id state_id,
-                                 std::size_t track_index);
-static void UpdateFxLedStateIfChanged(RtosPayload_LedRender& payload);
-static void UpdateTrackLedStateSnapshotIfChanged(
-    RtosEnumValue* rtos_enum_value_track_states);
+static void RenderFxLedStateIfChanged(FxStateArray& ifx_states,
+                                      FxStateArray& tfx_states);
+static void RenderTrackLedStateSnapshotIfChanged(
+    TrackStateMachine::TrackIdArray& track_ids);
 
 static int IsValidInitParams(const DisplayInitParams* params) {
   return (params != 0) &&
@@ -107,7 +97,7 @@ void DisplayTask_Init(void* argument) {
   tfx_state_snapshot[Fx::Slot::B] = false;
   tfx_state_snapshot[Fx::Slot::C] = false;
   for (std::size_t i = 0; i < TRACK_COUNT; i++) {
-    track_state_snapshot[i] = TrackStateMachine::Id::IDLE;
+    last_track_ids[i] = TrackStateMachine::Id::IDLE;
   }
 
   display_snapshot_mailbox = params->display_snapshot_mailbox;
@@ -120,89 +110,88 @@ void DisplayTask_Init(void* argument) {
 static void Run(void) {
   TickType_t last_wake_ticks = 0, next_wake_ticks;
   RtosMessage_DisplaySnapshot snapshot;
+  PanelSnapshot panel_snapshot;
+  LedSnapshot led_snapshot;
 
   for (;;) {
     next_wake_ticks = last_wake_ticks + DISPLAY_RENDER_DELAY_TICKS;
     osDelayUntil(next_wake_ticks);
     last_wake_ticks = osKernelGetTickCount();
     osMessageQueueGet(display_snapshot_mailbox, &snapshot, NULL, 0);
-    HandlePanelRenderPayload(snapshot.panel);
-    HandleLedRenderPayload(snapshot.led);
+    ParseDisplaySnapshot(snapshot, panel_snapshot, led_snapshot);
+    HandlePanelSnapshot(panel_snapshot);
+    HandleLedSnapshot(led_snapshot);
   }
 }
 
-static TaskStatus HandlePanelRenderPayload(
-    RtosPayload_PanelRender& panel_render_payload) {
-  UiRenderer::DrawPanelLayout(
-      panel_render_payload.label,
-      PageNavigationBitset(
-          panel_render_payload.rtos_enum_value_page_navigation_bitset));
+static void ParseDisplaySnapshot(RtosMessage_DisplaySnapshot& display_snapshot,
+                                 PanelSnapshot& panel_snapshot,
+                                 LedSnapshot& led_snapshot) {
+  for (std::size_t i = 0; i < FX_COUNT; i++) {
+    led_snapshot.ifx_states[i] = display_snapshot.led.ifx_states[i];
+    led_snapshot.tfx_states[i] = display_snapshot.led.tfx_states[i];
+  }
+  for (std::size_t i = 0; i < TRACK_COUNT; i++) {
+    led_snapshot.track_ids[i] = Utils::FromRtosEnumValue<TrackStateMachine::Id>(
+        display_snapshot.led.rtos_enum_value_track_states[i]);
+  }
+}
 
-  for (std::uint8_t i = 0; i < static_cast<std::uint8_t>(SlotIndex::COUNT);
-       i++) {
-    const SlotIndex slot_index = static_cast<SlotIndex>(i);
-    RtosPayload_PageSlotRender* payload = &panel_render_payload.page_slots[i];
-    PageSlotType type = Utils::FromRtosEnumValue<PageSlotType>(
-        payload->rtos_enum_value_page_slot_type);
-    if (type == PageSlotType::MENU) {
-      RtosPayload_MenuRender* menu_render_payload = &payload->data.menu;
-      MenuIconEncoding icon_encoding =
-          Utils::FromRtosEnumValue<MenuIconEncoding>(
-              menu_render_payload->rtos_enum_value16_menu_icon_encoding);
-      UiRenderer::DrawMenu(icon_encoding, menu_render_payload->label,
-                           slot_index);
-    } else if (type == PageSlotType::PARAMETER) {
-      RtosPayload_ParameterRender* parameter_render_payload =
-          &payload->data.parameter;
-      ParameterModel::Parameter parameter{
-          parameter_render_payload->rtos_parameter_copy};
-      UiRenderer::DrawParameter(parameter, parameter_render_payload->label,
-                                slot_index);
+static TaskStatus HandlePanelSnapshot(PanelSnapshot& payload) {
+  // UiRenderer::DrawPanelLayout(
+  //     panel_render_payload.label,
+  //     PageNavigationBitset(
+  //         panel_render_payload.rtos_enum_value_page_navigation_bitset));
+
+  // for (std::uint8_t i = 0; i < static_cast<std::uint8_t>(SlotIndex::COUNT);
+  //      i++) {
+  //   const SlotIndex slot_index = static_cast<SlotIndex>(i);
+  //   RtosPayload_PageSlotRender* payload =
+  //   &panel_render_payload.page_slots[i]; PageSlotType type =
+  //   Utils::FromRtosEnumValue<PageSlotType>(
+  //       payload->rtos_enum_value_page_slot_type);
+  //   if (type == PageSlotType::MENU) {
+  //     RtosPayload_MenuRender* menu_render_payload = &payload->data.menu;
+  //     MenuIconEncoding icon_encoding =
+  //         Utils::FromRtosEnumValue<MenuIconEncoding>(
+  //             menu_render_payload->rtos_enum_value16_menu_icon_encoding);
+  //     UiRenderer::DrawMenu(icon_encoding, menu_render_payload->label,
+  //                          slot_index);
+  //   } else if (type == PageSlotType::PARAMETER) {
+  //     RtosPayload_ParameterRender* parameter_render_payload =
+  //         &payload->data.parameter;
+  //     ParameterModel::Parameter parameter{
+  //         parameter_render_payload->rtos_parameter_copy};
+  //     UiRenderer::DrawParameter(parameter, parameter_render_payload->label,
+  //                               slot_index);
+  //   }
+  // }
+
+  // Gmg12864::Driver::GetInstance().sendBuffer();
+
+  return TASK_STATUS_OK;
+}
+
+static TaskStatus HandleLedSnapshot(LedSnapshot& payload) {
+  RenderFxLedStateIfChanged(payload.ifx_states, payload.tfx_states);
+  RenderTrackLedStateSnapshotIfChanged(payload.track_ids);
+
+  return TASK_STATUS_OK;
+}
+
+static void RenderFxLedStateIfChanged(FxStateArray& ifx_states,
+                                      FxStateArray& tfx_states) {
+  for (std::size_t i = 0; i < ifx_states.size(); i++) {
+    if (last_ifx_states[i] != ifx_states[i]) {
+      last_ifx_states[i] = ifx_states[i];
+      RenderFxLed(ifx_states[i], ifx_gpios[i]);
     }
   }
 
-  Gmg12864::Driver::GetInstance().sendBuffer();
-
-  return TASK_STATUS_OK;
-}
-
-static TaskStatus HandleLedRenderPayload(RtosPayload_LedRender& payload) {
-  // UpdateFxLedStateIfChanged(payload);
-  UpdateTrackLedStateSnapshotIfChanged(payload.rtos_enum_value_track_states);
-
-  return TASK_STATUS_OK;
-}
-
-static void UpdateFxLedStateIfChanged(RtosPayload_LedRender& payload) {
-  // ParameterModel::Parameter ifx_a_state{
-  //     payload.rtos_parameter_copy_ifx_a_state};
-  // ParameterModel::Parameter tfx_a_state{
-  //     payload.rtos_parameter_copy_tfx_a_state};
-
-  // if (ifx_state_snapshot[Fx::Slot::A] !=
-  //     ifx_a_state.GetValue<ParameterModel::ToggleValue>().is_on) {
-  //   ifx_state_snapshot[Fx::Slot::A] =
-  //       ifx_a_state.GetValue<ParameterModel::ToggleValue>().is_on;
-  //   RenderFxLed(ifx_state_snapshot[Fx::Slot::A],
-  //   Mcp23017::GpioId::LED_IFX_A);
-  // }
-  // if (tfx_state_snapshot[Fx::Slot::A] !=
-  //     tfx_a_state.GetValue<ParameterModel::ToggleValue>().is_on) {
-  //   tfx_state_snapshot[Fx::Slot::A] =
-  //       tfx_a_state.GetValue<ParameterModel::ToggleValue>().is_on;
-  //   RenderFxLed(tfx_state_snapshot[Fx::Slot::A],
-  //   Mcp23017::GpioId::LED_TFX_A);
-  // }
-}
-
-static void UpdateTrackLedStateSnapshotIfChanged(
-    RtosEnumValue* rtos_enum_value_track_states) {
-  for (std::size_t i = 0; i < TRACK_COUNT; i++) {
-    TrackStateMachine::Id id = Utils::FromRtosEnumValue<TrackStateMachine::Id>(
-        rtos_enum_value_track_states[i]);
-    if (track_state_snapshot[i] != id) {
-      track_state_snapshot[i] = id;
-      RenderTrackLed(id, i);
+  for (std::size_t i = 0; i < tfx_states.size(); i++) {
+    if (last_tfx_states[i] != tfx_states[i]) {
+      last_tfx_states[i] = tfx_states[i];
+      RenderFxLed(tfx_states[i], tfx_gpios[i]);
     }
   }
 }
@@ -211,23 +200,27 @@ static void UpdateTrackLedStateSnapshotIfChanged(
 // 찾아야 함 현재 핀 상태에 따라 수정된 핀의 값을 Mcp23017 드라이버에게 넘겨
 // 값을 업데이트하라고 함
 static TaskStatus RenderFxLed(bool is_on, Mcp23017::GpioId gpio_id) {
-  //   Mcp23017::Driver& driver = Mcp23017::Driver::GetInstance();
-  //   const Mcp23017::PinConfigMap& pin_config_map =
-  //   Mcp23017::GetPinConfigMap(); const Mcp23017::PinConfig& pin_config =
-  //   pin_config_map.Get(gpio_id); Mcp23017::LedState pin_state =
-  //       is_on ? Mcp23017::LedState::ON : Mcp23017::LedState::OFF;
+  Mcp23017::Driver& driver = Mcp23017::Driver::GetInstance();
+  const Mcp23017::PinConfigMap& pin_config_map = Mcp23017::GetPinConfigMap();
+  const Mcp23017::PinConfig& pin_config = pin_config_map.Get(gpio_id);
+  Mcp23017::LedState pin_state =
+      is_on ? Mcp23017::LedState::ON : Mcp23017::LedState::OFF;
 
-  //   if (driver.UpdateLedState(pin_config.address, gpio_id, pin_state) !=
-  //       Mcp23017::Status::OK) {
-  //     return TASK_STATUS_ERROR;
-  //   }
+  if (driver.UpdateLedState(pin_config.address, gpio_id, pin_state) !=
+      Mcp23017::Status::OK) {
+    return TASK_STATUS_ERROR;
+  }
 
   return TASK_STATUS_OK;
 }
 
-static TaskStatus RenderTrackLed(TrackStateMachine::Id state_id,
-                                 std::size_t track_index) {
+static void RenderTrackLedStateSnapshotIfChanged(
+    TrackStateMachine::TrackIdArray& track_ids) {
   Xl5050Rgbw::Driver& driver = Xl5050Rgbw::Driver::GetInstance();
-  driver.UpdateTrackLedStatus(state_id, track_index);
-  return TASK_STATUS_OK;
+  for (std::size_t i = 0; i < track_ids.size(); i++) {
+    if (last_track_ids[i] != track_ids[i]) {
+      last_track_ids[i] = track_ids[i];
+      driver.UpdateTrackLedStatus(track_ids[i], i);
+    }
+  }
 }
