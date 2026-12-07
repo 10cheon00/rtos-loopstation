@@ -12,6 +12,7 @@ flowchart TD
     IFX --> REC
     REC -->|예| Track_REC
     REC -->|아니오| NON_REC
+    NON_REC --> TFX
     IFX --> Mixer
     Track_REC -->|트랙의 오디오 프레임| TFX
     TFX --> Mixer
