@@ -1,3 +1,4 @@
+```mermaid
 stateDiagram-v2
     state "트랙이 비어있음" as IDLE
     state "트랙에 녹음중임" as RECORDING
@@ -16,3 +17,4 @@ stateDiagram-v2
     RECORDING --> STOPPED : 정지 버튼
     OVERDUBBING --> STOPPED : 정지 버튼
     PLAYING --> STOPPED : 정지 버튼
+```
