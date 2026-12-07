@@ -1,6 +1,6 @@
 ```mermaid
 sequenceDiagram
-    participant HW as 입력 하드웨어
+    participant HW as 하드웨어(버튼, 엔코더)
     participant ISR as ISR
     participant Input as 입력 태스크
     participant State as 상태 관리 태스크
