@@ -1,3 +1,4 @@
+```mermaid
 flowchart TD
     Input(["오디오 입력"])
     IFX["IFX A, B, C 적용"]
@@ -17,3 +18,4 @@ flowchart TD
     Track_REC -->|트랙의 오디오 프레임| TFX
     TFX --> Mixer
     Mixer --> Output
+```
