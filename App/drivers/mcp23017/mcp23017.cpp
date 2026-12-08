@@ -2,6 +2,7 @@
 
 #include "mcp23017_gpio_map.hpp"
 #include "mutex_guard.hpp"
+#include "stm32h7xx_hal_copy/mcp23017_i2c_memory.h"
 #include "utils.hpp"
 
 #define IODIRA 0x0
@@ -46,7 +47,7 @@ static const AddressInterruptPinMap interrupt_pin_map[] = {
     {.address = Address::b001, .gpio_interrupt_pin = GPIO_PIN_11},
     {.address = Address::b011, .gpio_interrupt_pin = GPIO_PIN_0},
     {.address = Address::b101, .gpio_interrupt_pin = GPIO_PIN_4},
-  // {.address = Address::b111, .gpio_interrupt_pin = GPIO_PIN_8},
+    {.address = Address::b111, .gpio_interrupt_pin = GPIO_PIN_8},
 };
 static const size_t interrupt_pin_map_count = ARRAY_COUNT(interrupt_pin_map);
 
@@ -100,6 +101,12 @@ Status Driver::InternalInitialize(Address address) {
   if (HAL_I2C_IsDeviceReady(this->hi2c, static_cast<std::uint8_t>(address) << 1,
                             10, MCP23017_TIMEOUT_MS) != HAL_OK) {
     return Status::ERROR;
+  }
+
+  // 주소 확인이 끝난 뒤에도 BERR가 남아 있으면 첫 쓰기가 중단된다.
+  const std::uint32_t i2c_flags = this->hi2c->Instance->ISR;
+  if ((i2c_flags & (I2C_FLAG_BERR | I2C_FLAG_BUSY)) == I2C_FLAG_BERR) {
+    __HAL_I2C_CLEAR_FLAG(this->hi2c, I2C_FLAG_BERR);
   }
 
   Status status = WriteRegister(address, GPINTENA, 0);
@@ -244,9 +251,9 @@ Status Driver::UpdateLedStateLocked(Address address, GpioId led_gpio_id,
 }
 
 Status Driver::ReadRegister(Address address, uint8_t reg, uint8_t* value) {
-  HAL_StatusTypeDef status =
-      HAL_I2C_Mem_Read(hi2c, static_cast<std::uint8_t>(address) << 1, reg,
-                       I2C_MEMADD_SIZE_8BIT, value, 1, MCP23017_TIMEOUT_MS);
+  HAL_StatusTypeDef status = HAL_Modified_I2C_Mem_Read(
+      hi2c, static_cast<std::uint8_t>(address) << 1, reg, I2C_MEMADD_SIZE_8BIT,
+      value, 1, MCP23017_TIMEOUT_MS);
   if (status == HAL_OK) {
     return Status::OK;
   }
@@ -254,9 +261,9 @@ Status Driver::ReadRegister(Address address, uint8_t reg, uint8_t* value) {
 }
 
 Status Driver::WriteRegister(Address address, uint8_t reg, uint8_t value) {
-  HAL_StatusTypeDef status =
-      HAL_I2C_Mem_Write(hi2c, static_cast<std::uint8_t>(address) << 1, reg,
-                        I2C_MEMADD_SIZE_8BIT, &value, 1, MCP23017_TIMEOUT_MS);
+  HAL_StatusTypeDef status = HAL_Modified_I2C_Mem_Write(
+      hi2c, static_cast<std::uint8_t>(address) << 1, reg, I2C_MEMADD_SIZE_8BIT,
+      &value, 1, MCP23017_TIMEOUT_MS);
   if (status == HAL_OK) {
     return Status::OK;
   }

@@ -86,6 +86,7 @@ target_sources(loopstation_app PRIVATE
 
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/gmg12864/gmg12864_lcd.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/mcp23017/mcp23017.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/drivers/mcp23017/stm32h7xx_hal_copy/stm32h7xx_hal_i2c.c
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/mcp23017/configs/mcp23017_gpio_map.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/mcp23017/configs/mcp23017_gpio_to_button_map.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/xl5050_rgbw/xl5050_rgbw.cpp
