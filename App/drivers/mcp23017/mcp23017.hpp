@@ -58,6 +58,8 @@ class Driver : public Singleton<Driver> {
   osMutexId_t i2c_mutex;
 
   Status InternalInitialize(Address address);
+  void DisableExtiInterrupts();
+  void EnableExtiInterrupts();
   Status ReadRegister(Address address, uint8_t reg, uint8_t* value);
   Status WriteRegister(Address address, uint8_t reg, uint8_t value);
   Status UpdateLedStateLocked(Address address, GpioId led_gpio_id,

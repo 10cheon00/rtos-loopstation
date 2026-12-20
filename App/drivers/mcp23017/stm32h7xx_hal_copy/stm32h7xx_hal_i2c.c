@@ -585,8 +585,7 @@ static HAL_StatusTypeDef I2C_IsErrorOccurred(I2C_HandleTypeDef *hi2c, uint32_t T
     __HAL_I2C_CLEAR_FLAG(hi2c, I2C_FLAG_BERR);
 
     /* ES0392 section 2.19.4 allows an active I2C1 memory transfer to continue after clearing BERR. */
-    if ((hi2c->Instance != I2C1) || (hi2c->Mode != HAL_I2C_MODE_MEM) ||
-        ((hi2c->State != HAL_I2C_STATE_BUSY_TX) && (hi2c->State != HAL_I2C_STATE_BUSY_RX)))
+    if (hi2c->Mode == HAL_I2C_MODE_SLAVE)
     {
       error_code |= HAL_I2C_ERROR_BERR;
       status = HAL_ERROR;

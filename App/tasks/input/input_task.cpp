@@ -159,29 +159,32 @@ static TaskStatus HandleMcp23017IntEvent(RtosPayload_Mcp23017Event* intEvent) {
   TickType_t timestamp_ticks = intEvent->timestamp_ticks;
   Mcp23017::InterruptPin GPIO_Pin = intEvent->gpio_pin;
 
-  Mcp23017::Address address;
-  Mcp23017::InterruptSnapshot snapshot;
-  Mcp23017::Status mcp23017_status;
+  Mcp23017::Address address = Mcp23017::Address::NONE;
 
   Mcp23017::Driver& driver = Mcp23017::Driver::GetInstance();
+  HAL_NVIC_DisableIRQ(EXTI0_IRQn);
+  HAL_NVIC_DisableIRQ(EXTI4_IRQn);
+  HAL_NVIC_DisableIRQ(EXTI9_5_IRQn);
+  HAL_NVIC_DisableIRQ(EXTI15_10_IRQn);
 
-  driver.GetMcp23017AddressFromInterruptPin(GPIO_Pin, &address);
-  if (address == Mcp23017::Address::NONE) {
-    return TASK_STATUS_ERROR;
+  auto status = driver.GetMcp23017AddressFromInterruptPin(GPIO_Pin, &address);
+  // 진단용: b111은 EXTI 처리만 유지하고 I2C 조회와 버튼 처리를 생략한다.
+  if (status == Mcp23017::Status::OK && address != Mcp23017::Address::b111) {
+    Mcp23017::InterruptSnapshot snapshot{};
+    status = driver.GetInterruptSnapshot(address, &snapshot);
+    if (status == Mcp23017::Status::OK) {
+      HandleMcp23017PortSnapshot(address, Mcp23017::Port::A, snapshot.port_a,
+                                 timestamp_ticks);
+      HandleMcp23017PortSnapshot(address, Mcp23017::Port::B, snapshot.port_b,
+                                 timestamp_ticks);
+    }
   }
 
-  // 한 MCP23017의 두 포트를 모두 조회하여 활성화된 여러 입력핀들을 모두 처리
-  mcp23017_status = driver.GetInterruptSnapshot(address, &snapshot);
-  if (mcp23017_status != Mcp23017::Status::OK) {
-    return TASK_STATUS_ERROR;
-  }
-
-  HandleMcp23017PortSnapshot(address, Mcp23017::Port::A, snapshot.port_a,
-                             timestamp_ticks);
-  HandleMcp23017PortSnapshot(address, Mcp23017::Port::B, snapshot.port_b,
-                             timestamp_ticks);
-
-  return TASK_STATUS_OK;
+  HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+  HAL_NVIC_EnableIRQ(EXTI4_IRQn);
+  HAL_NVIC_EnableIRQ(EXTI9_5_IRQn);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
+  return status == Mcp23017::Status::OK ? TASK_STATUS_OK : TASK_STATUS_ERROR;
 }
 
 static TaskStatus HandleMcp23017PortSnapshot(

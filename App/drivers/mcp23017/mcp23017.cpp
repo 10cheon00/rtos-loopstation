@@ -45,7 +45,7 @@ namespace Mcp23017 {
 
 static const AddressInterruptPinMap interrupt_pin_map[] = {
     {.address = Address::b001, .gpio_interrupt_pin = GPIO_PIN_11},
-    {.address = Address::b011, .gpio_interrupt_pin = GPIO_PIN_0},
+    // {.address = Address::b011, .gpio_interrupt_pin = GPIO_PIN_0},
     {.address = Address::b101, .gpio_interrupt_pin = GPIO_PIN_4},
     {.address = Address::b111, .gpio_interrupt_pin = GPIO_PIN_8},
 };
@@ -67,20 +67,38 @@ Status Driver::Initialize(I2C_HandleTypeDef* hi2c, osMutexId_t i2c_mutex) {
   this->init_status = InitStatus::ON_INIT;
   this->hi2c = hi2c;
   this->i2c_mutex = i2c_mutex;
+  
+  DisableExtiInterrupts();
 
   for (size_t i = 0; i < interrupt_pin_map_count; i++) {
     Address address = interrupt_pin_map[i].address;
 
     if (this->InternalInitialize(address) != Status::OK) {
       init_status = InitStatus::NOT_INITED;
+      EnableExtiInterrupts();
       return Status::ERROR;
     }
     // TODO:
     // Mcp23017 모듈 일부가 초기화되지 않을 수 있으므로 로그를 남기기
   }
 
+  EnableExtiInterrupts();
   init_status = InitStatus::INITED;
   return Status::OK;
+}
+
+void Driver::DisableExtiInterrupts() {
+  HAL_NVIC_DisableIRQ(EXTI0_IRQn);
+  HAL_NVIC_DisableIRQ(EXTI4_IRQn);
+  HAL_NVIC_DisableIRQ(EXTI9_5_IRQn);
+  HAL_NVIC_DisableIRQ(EXTI15_10_IRQn);
+}
+
+void Driver::EnableExtiInterrupts() {
+  HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+  HAL_NVIC_EnableIRQ(EXTI4_IRQn);
+  HAL_NVIC_EnableIRQ(EXTI9_5_IRQn);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
 }
 
 /**
@@ -101,12 +119,6 @@ Status Driver::InternalInitialize(Address address) {
   if (HAL_I2C_IsDeviceReady(this->hi2c, static_cast<std::uint8_t>(address) << 1,
                             10, MCP23017_TIMEOUT_MS) != HAL_OK) {
     return Status::ERROR;
-  }
-
-  // 주소 확인이 끝난 뒤에도 BERR가 남아 있으면 첫 쓰기가 중단된다.
-  const std::uint32_t i2c_flags = this->hi2c->Instance->ISR;
-  if ((i2c_flags & (I2C_FLAG_BERR | I2C_FLAG_BUSY)) == I2C_FLAG_BERR) {
-    __HAL_I2C_CLEAR_FLAG(this->hi2c, I2C_FLAG_BERR);
   }
 
   Status status = WriteRegister(address, GPINTENA, 0);

@@ -1265,19 +1265,19 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pins : MCP23017_001_INTB_Pin MCP23017_011_INTA_Pin */
   GPIO_InitStruct.Pin = MCP23017_001_INTB_Pin|MCP23017_011_INTA_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
   HAL_GPIO_Init(GPIOI, &GPIO_InitStruct);
 
   /*Configure GPIO pin : MCP23017_111_INTB_Pin */
   GPIO_InitStruct.Pin = MCP23017_111_INTB_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
   HAL_GPIO_Init(MCP23017_111_INTB_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : MCP23017_101_INTA_Pin */
   GPIO_InitStruct.Pin = MCP23017_101_INTA_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
   HAL_GPIO_Init(MCP23017_101_INTA_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pins : GMG12864_CS_Pin GMG12864_RST_Pin GMG12864_DC_Pin */
