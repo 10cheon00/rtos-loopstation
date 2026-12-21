@@ -1,19 +1,22 @@
 #ifndef UI_STATE_MACHINE_HPP
 #define UI_STATE_MACHINE_HPP
 
-#include "cmsis_os2.h"
+#include <functional>
+
 #include "ui_state.hpp"
 #include "ui_state_machine_context.hpp"
 #include "ui_state_map.hpp"
 
 namespace UiStateMachine {
 
+using namespace UiStateMap;
+
 class StateMachine {
  public:
   StateMachine(Context& context, Id id)
       : current_state(UiStateMap::Get(Id::HOME)), context(context) {}
 
-  UiStateMap::StatePointer GetCurrentState() const { return current_state; }
+  State& GetCurrentState() const { return current_state.get(); }
   Context& GetContext() const { return this->context; }
 
   void TryTransition(Id next_ui_state_id) {
@@ -26,8 +29,7 @@ class StateMachine {
     if (next_ui_state_id == Id::NONE) {
       return;
     }
-    UiStateMap::StatePointer next_ui_state = UiStateMap::Get(next_ui_state_id);
-    this->current_state = next_ui_state;
+    current_state = Get(next_ui_state_id);
   }
 
   void UpdatePanel(Fx::Section section, Fx::Slot slot, Fx::Type type) {
@@ -50,11 +52,11 @@ class StateMachine {
     } else if (slot == Fx::Slot::C) {
       label[4] = 'C';
     }
-    current_state->UpdatePanel(page_group, label);
+    current_state.get().UpdatePanel(page_group, label);
   }
 
  private:
-  UiStateMap::StatePointer current_state;
+  std::reference_wrapper<State> current_state;
   Context& context;
 };
 

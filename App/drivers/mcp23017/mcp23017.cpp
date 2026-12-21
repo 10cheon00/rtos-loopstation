@@ -47,7 +47,9 @@ static const AddressInterruptPinMap interrupt_pin_map[] = {
     {.address = Address::b001, .gpio_interrupt_pin = GPIO_PIN_11},
     {.address = Address::b011, .gpio_interrupt_pin = GPIO_PIN_0},
     {.address = Address::b101, .gpio_interrupt_pin = GPIO_PIN_4},
-    {.address = Address::b111, .gpio_interrupt_pin = GPIO_PIN_8},
+    // TODO:
+    // I2C 문제가 해결되기 전까지 b111 모듈 초기화는 건너뛰기
+    // {.address = Address::b111, .gpio_interrupt_pin = GPIO_PIN_8},
 };
 static const size_t interrupt_pin_map_count = ARRAY_COUNT(interrupt_pin_map);
 

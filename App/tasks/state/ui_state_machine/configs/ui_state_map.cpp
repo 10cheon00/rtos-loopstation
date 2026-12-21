@@ -1,7 +1,5 @@
 #include "ui_state_map.hpp"
 
-#include <cstdio>
-
 #include "enum_map.hpp"
 #include "fx_page_group_map.hpp"
 #include "ui_state.hpp"
@@ -26,7 +24,7 @@ static SystemSettingState system_setting_state{
     UiStatePageGroup::system_setting_page_group};
 static FxEditState fx_edit_state{FxPageGroupMap::Get(Fx::Type::LPF)};
 
-static EnumMap<Id, StatePointer> ui_state_map{
+static EnumMap<Id, State*> ui_state_map{
     {Id::NONE, &none_state},
     {Id::HOME, &home_state},
     {Id::SETTING, &setting_state},
@@ -34,6 +32,6 @@ static EnumMap<Id, StatePointer> ui_state_map{
     {Id::FX_EDIT, &fx_edit_state},
 };
 
-StatePointer Get(Id id) { return ui_state_map[id]; }
+State& Get(Id id) { return *ui_state_map[id]; }
 
 }  // namespace UiStateMap

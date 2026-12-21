@@ -1,9 +1,11 @@
 #ifndef TRACK_STATE_MACHINE_HPP
 #define TRACK_STATE_MACHINE_HPP
 
+#include <functional>
+
 #include "track_state.hpp"
 #include "track_state_machine_context.hpp"
-#include "track_state_pointer_map.hpp"
+#include "track_state_map.hpp"
 #include "track_state_transition_condition.hpp"
 
 namespace TrackStateMachine {
@@ -12,20 +14,16 @@ using namespace TrackStatePointerMap;
 
 class StateMachine {
  public:
-  StateMachine(Context& context, Id id) : context(context) {
-    TrackStatePointer next_track_state = Get(id);
-    if (next_track_state != nullptr) {
-      this->current_state = next_track_state;
-    }
-  }
+  StateMachine(Context& context, Id id)
+      : current_state(Get(id)), context(context) {}
 
-  TrackStatePointer GetCurrentState() const { return this->current_state; }
+  State& GetCurrentState() const { return current_state.get(); }
   Context& GetContext() const { return this->context; }
 
   void TryTransition(ActionId action_id,
                      TransitionCondition transition_condition) {
-    Transition(
-        GetCurrentState()->GetNextStateIdFrom(action_id, transition_condition));
+    Transition(current_state.get().GetNextStateIdFrom(action_id,
+                                                      transition_condition));
   }
 
   void Transition(Id next_state_id) {
@@ -34,13 +32,12 @@ class StateMachine {
       // 전이가 안된 경우에 대해 예외처리 하기
       return;
     }
-    TrackStatePointer next_state = TrackStatePointerMap::Get(next_state_id);
-    this->current_state = next_state;
-    this->current_state->OnEnter(this->context);
+    current_state = Get(next_state_id);
+    current_state.get().OnEnter(this->context);
   }
 
  private:
-  TrackStatePointer current_state;
+  std::reference_wrapper<State> current_state;
   Context& context;
 };
 
