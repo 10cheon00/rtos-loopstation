@@ -247,7 +247,7 @@ static void HandleButtonEvent(ButtonEvent& event) {
       ParameterUpdater::ToggleFxStateFromFxSelection(context.fx_selection);
     } else {
       Page& current_page =
-          context.ui_state_machine.GetCurrentState()->GetCurrentPage();
+          context.ui_state_machine.GetCurrentState().GetCurrentPage();
       ParameterUpdater::Update(context.fx_selection, current_page, event);
     }
 
@@ -272,7 +272,7 @@ static bool IsButtonPressedEvent(ButtonEvent& event) {
 static void DispatchButtonEventToUiStateMachine(ButtonEvent& event) {
   TryChangePageIndex(event.id);
   TryTransitionUiStateMachine(event.id);
-  if (context.ui_state_machine.GetCurrentState()->GetId() ==
+  if (context.ui_state_machine.GetCurrentState().GetId() ==
       UiStateMachine::Id::FX_EDIT) {
     UpdateFxEditPanel();
   }
@@ -280,9 +280,9 @@ static void DispatchButtonEventToUiStateMachine(ButtonEvent& event) {
 
 static void TryChangePageIndex(ButtonId id) {
   if (id == ButtonId::LEFT) {
-    context.ui_state_machine.GetCurrentState()->DecreasePageIndex();
+    context.ui_state_machine.GetCurrentState().DecreasePageIndex();
   } else if (id == ButtonId::RIGHT) {
-    context.ui_state_machine.GetCurrentState()->IncreasePageIndex();
+    context.ui_state_machine.GetCurrentState().IncreasePageIndex();
   }
 }
 
@@ -291,7 +291,7 @@ static void TryTransitionUiStateMachine(ButtonId id) {
   switch (id) {
     case ButtonId::EXIT:
       next_ui_state_id = UiStateNavigationTree_GetParent(
-          context.ui_state_machine.GetCurrentState()->GetId());
+          context.ui_state_machine.GetCurrentState().GetId());
       break;
     case ButtonId::ENCODER_A_PUSH:
     case ButtonId::ENCODER_B_PUSH:
@@ -299,7 +299,7 @@ static void TryTransitionUiStateMachine(ButtonId id) {
     case ButtonId::ENCODER_D_PUSH: {
       SlotIndex index = Utils::ToSlotIndex(id);
       PageSlotVariant& page_slot_variant =
-          context.ui_state_machine.GetCurrentState()->GetCurrentPage().GetAt(
+          context.ui_state_machine.GetCurrentState().GetCurrentPage().GetAt(
               index);
       if (std::holds_alternative<MenuSlot>(page_slot_variant)) {
         next_ui_state_id = std::get<MenuSlot>(page_slot_variant).GetUiStateId();
@@ -336,7 +336,7 @@ static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
       continue;
     }
     TrackStateMachine::Id id =
-        track_entry.state_machine.GetCurrentState()->GetId();
+        track_entry.state_machine.GetCurrentState().GetId();
     other_track_id_counts[id]++;
   }
 
@@ -379,9 +379,9 @@ static void TransitionTrackStateMachine(
     TrackEntry& track_entry, TrackStateMachine::ActionId action_id,
     TrackStateMachine::TransitionCondition transition_condition) {
   TrackStateMachine::Id id =
-      track_entry.state_machine.GetCurrentState()->GetId();
+      track_entry.state_machine.GetCurrentState().GetId();
   TrackStateMachine::Id next_state_id =
-      track_entry.state_machine.GetCurrentState()->GetNextStateIdFrom(
+      track_entry.state_machine.GetCurrentState().GetNextStateIdFrom(
           action_id, transition_condition);
 
   if (TrackStateMachine::IsReservation(next_state_id)) {
@@ -428,7 +428,7 @@ static void TransitionRecordingOrOverdubbingTrackTo(
   TrackEntry* found_track = std::find_if(
       context.track_entry.begin(), context.track_entry.end(), [](auto& entry) {
         TrackStateMachine::Id id =
-            entry.state_machine.GetCurrentState()->GetId();
+            entry.state_machine.GetCurrentState().GetId();
         return id == TrackStateMachine::Id::RECORDING ||
                id == TrackStateMachine::Id::OVERDUBBING;
       });
@@ -499,9 +499,9 @@ static bool IsButtonHoldEventOrDoubleTapEvent(ButtonEvent& event) {
 
 static void HandleEncoderRotationEvent(EncoderRotationEvent& event) {
   Page& current_page =
-      context.ui_state_machine.GetCurrentState()->GetCurrentPage();
+      context.ui_state_machine.GetCurrentState().GetCurrentPage();
   ParameterUpdater::Update(context.fx_selection, current_page, event);
-  if (context.ui_state_machine.GetCurrentState()->GetId() ==
+  if (context.ui_state_machine.GetCurrentState().GetId() ==
       UiStateMachine::Id::FX_EDIT) {
     UpdateFxEditPanel();
   }
@@ -585,7 +585,7 @@ static void MakeEmptyDisplaySnapshot(RtosMessage_DisplaySnapshot& snapshot) {
 
 static TaskStatus FillPanelRenderPayload(RtosPayload_PanelRender& payload) {
   SetUiStateIdInPanelRenderPayload(payload.rtos_enum_value_ui_state);
-  const auto& label = context.ui_state_machine.GetCurrentState()->GetLabel();
+  const auto& label = context.ui_state_machine.GetCurrentState().GetLabel();
   std::snprintf(payload.label, sizeof(payload.label), "%s", label.data());
   SetPageNavigationBitsetInPanelRenderPayload(
       payload.rtos_enum_value_page_navigation_bitset);
@@ -595,16 +595,16 @@ static TaskStatus FillPanelRenderPayload(RtosPayload_PanelRender& payload) {
 static void SetUiStateIdInPanelRenderPayload(
     RtosEnumValue& rtos_enum_value_ui_state_id) {
   rtos_enum_value_ui_state_id = Utils::ToRtosEnumValue(
-      context.ui_state_machine.GetCurrentState()->GetId());
+      context.ui_state_machine.GetCurrentState().GetId());
 }
 
 static void SetPageNavigationBitsetInPanelRenderPayload(
     RtosEnumValue& rtos_enum_value_page_navigation_bitset) {
   PageNavigationBitset bitset;
-  if (context.ui_state_machine.GetCurrentState()->CanDecreasePageIndex()) {
+  if (context.ui_state_machine.GetCurrentState().CanDecreasePageIndex()) {
     bitset |= PageNavigation::LEFT_ARROW;
   }
-  if (context.ui_state_machine.GetCurrentState()->CanIncreasePageIndex()) {
+  if (context.ui_state_machine.GetCurrentState().CanIncreasePageIndex()) {
     bitset |= PageNavigation::RIGHT_ARROW;
   }
   rtos_enum_value_page_navigation_bitset = bitset.ToRtosEnumValue();
@@ -612,7 +612,7 @@ static void SetPageNavigationBitsetInPanelRenderPayload(
 
 static TaskStatus CopyPanelSlotsToPanelRenderPayload(
     RtosPayload_PageSlotRender (&page_slots)[4]) {
-  Page& page = context.ui_state_machine.GetCurrentState()->GetCurrentPage();
+  Page& page = context.ui_state_machine.GetCurrentState().GetCurrentPage();
   for (std::uint8_t i = 0; i < static_cast<std::uint8_t>(SlotIndex::COUNT);
        i++) {
     SlotIndex slot_index = static_cast<SlotIndex>(i);
@@ -710,7 +710,7 @@ static TaskStatus FillDisplaySnapshotLedRenderPayload(
 
   for (std::size_t i = 0; i < context.track_entry.size(); i++) {
     led.rtos_enum_value_track_states[i] = Utils::ToRtosEnumValue(
-        context.track_entry[i].state_machine.GetCurrentState()->GetId());
+        context.track_entry[i].state_machine.GetCurrentState().GetId());
   }
   if (!success) {
     return TASK_STATUS_ERROR;
@@ -728,7 +728,7 @@ static void UpdateAudioEventSnapshotMailbox() {
   for (std::size_t i = 0; i < context.track_entry.size(); i++) {
     audio_event_snapshot.rtos_enum_value_track_states[i] =
         Utils::ToRtosEnumValue(
-            context.track_entry[i].state_machine.GetCurrentState()->GetId());
+            context.track_entry[i].state_machine.GetCurrentState().GetId());
     ParameterModel::UnsignedRangeValue track_volume =
         std::get<ParameterModel::UnsignedRangeValue>(
             Store::SystemParameterStore::GetInstance()
