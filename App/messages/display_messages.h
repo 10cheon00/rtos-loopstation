@@ -10,7 +10,7 @@
 #include "fx_config.h"
 
 #define DISPLAY_COMMAND_QUEUE_TIMEOUT_500MS (500UL)
-#define DISPLAY_PANEL_LABEL_CAPACITY ((size_t) 16U
+#define DISPLAY_PANEL_LABEL_CAPACITY ((size_t) 16U)
 #define DISPLAY_PAGE_SLOT_COUNT ((size_t)4U)
 
 typedef struct {

@@ -19,6 +19,7 @@
 #include "page.hpp"
 #include "page_navigation_bitset.hpp"
 #include "page_slot.hpp"
+#include "page_slot_snapshot.hpp"
 #include "page_slot_type.hpp"
 #include "parameter.hpp"
 #include "system_init_event_flag.hpp"
@@ -50,20 +51,10 @@ static constexpr FxGpioArray tfx_gpio_ids = {
     Mcp23017::GpioId::LED_TFX_C,
 };
 
-struct MenuSlotSnapshot {
-
-};
-
-struct ParameterSlotSnapshot {
-
-};
-
-using PageSlotSnapshotVariant = std::variant<MenuSlotSnapshot, ParameterSlotSnapshot, std::monostate>;
-
 struct PanelSnapshot {
   char panel_label[DISPLAY_PANEL_LABEL_CAPACITY];
-  PageNavigationBitset page_nagivation_bitset;
-  PageSlotVariant page_slot_variants[DISPLAY_PAGE_SLOT_COUNT];
+  PageNavigationBitset page_navigation_bitset;
+  PageSlotSnapshotVariant page_slot_snapshot_variants[DISPLAY_PAGE_SLOT_COUNT];
 };
 
 struct LedSnapshot {
@@ -84,7 +75,7 @@ static void ParseDisplaySnapshot(RtosMessage_DisplaySnapshot& display_snapshot,
                                  PanelSnapshot& panel_snapshot,
                                  LedSnapshot& led_snapshot);
 static void ParsePageSlot(RtosPayload_PageSlotRender& rtos_payload_page_slot,
-                          PageSlotVariant& page_slot_variant);
+                          PageSlotSnapshotVariant& page_slot_snapshot_variant);
 static TaskStatus HandlePanelSnapshot(PanelSnapshot& payload);
 static TaskStatus HandleLedSnapshot(LedSnapshot& payload);
 static TaskStatus RenderFxLed(bool is_on, Mcp23017::GpioId gpio_id);
@@ -132,7 +123,7 @@ void DisplayTask_Init(void* argument) {
 
 static void Run(void) {
   TickType_t last_wake_ticks = 0, next_wake_ticks;
-  RtosMessage_DisplaySnapshot snapshot;
+  RtosMessage_DisplaySnapshot snapshot{};
   PanelSnapshot panel_snapshot;
   LedSnapshot led_snapshot;
 
@@ -150,14 +141,14 @@ static void Run(void) {
 static void ParseDisplaySnapshot(RtosMessage_DisplaySnapshot& display_snapshot,
                                  PanelSnapshot& panel_snapshot,
                                  LedSnapshot& led_snapshot) {
-  panel_snapshot.ui_state_id = Utils::FromRtosEnumValue<UiStateMachine::Id>(
-      display_snapshot.panel.rtos_enum_value_ui_state);
+  panel_snapshot.page_navigation_bitset =
+      PageNavigationBitset(display_snapshot.panel.rtos_enum_value_page_navigation_bitset);
   for (std::size_t i = 0; i < DISPLAY_PANEL_LABEL_CAPACITY; i++) {
     panel_snapshot.panel_label[i] = display_snapshot.panel.label[i];
   }
-  for (std::size_t i = 0; i < DISPLAY_PAGE_SLOT_COUNT; i++) {
+  for (uint8_t i = 0; i < DISPLAY_PAGE_SLOT_COUNT; i++) {
     ParsePageSlot(display_snapshot.panel.page_slots[i],
-                  panel_snapshot.page_slots[i]);
+                  panel_snapshot.page_slot_snapshot_variants[i]);
   }
 
   for (std::size_t i = 0; i < FX_COUNT; i++) {
@@ -171,7 +162,7 @@ static void ParseDisplaySnapshot(RtosMessage_DisplaySnapshot& display_snapshot,
 }
 
 static void ParsePageSlot(RtosPayload_PageSlotRender& rtos_payload_page_slot,
-                          PageSlotVariant& page_slot_variant) {
+                          PageSlotSnapshotVariant& page_slot_snapshot_variant) {
   PageSlotType type = Utils::FromRtosEnumValue<PageSlotType>(
       rtos_payload_page_slot.rtos_enum_value_page_slot_type);
   if (type == PageSlotType::MENU) {
@@ -179,43 +170,30 @@ static void ParsePageSlot(RtosPayload_PageSlotRender& rtos_payload_page_slot,
         Utils::FromRtosEnumValue<MenuIconEncoding>(
             rtos_payload_page_slot.data.menu
                 .rtos_enum_value16_menu_icon_encoding);
-
-    page_slot_variant = MenuSlot(menu_icon_encoding, UiStateMachine::Id::NONE, );
+    page_slot_snapshot_variant = (MenuSlotSnapshot){
+        .menu_icon_encoding = menu_icon_encoding,
+        .label = rtos_payload_page_slot.data.menu.label,
+    };
   } else if (type == PageSlotType::PARAMETER) {
+    page_slot_snapshot_variant = (ParameterSlotSnapshot){
+        .parameter = ParameterModel::Parameter(
+            rtos_payload_page_slot.data.parameter.rtos_parameter_copy),
+        .label = rtos_payload_page_slot.data.parameter.label,
+    };
+  } else {
+    page_slot_snapshot_variant = std::monostate{};
   }
 }
 
 static TaskStatus HandlePanelSnapshot(PanelSnapshot& payload) {
-  // UiRenderer::DrawPanelLayout(
-  //     panel_render_payload.label,
-  //     PageNavigationBitset(
-  //         panel_render_payload.rtos_enum_value_page_navigation_bitset));
+  UiRenderer::DrawPanelLayout(payload.panel_label,
+                              payload.page_navigation_bitset);
+  for (std::uint8_t i = 0; i < DISPLAY_PAGE_SLOT_COUNT; i++) {
+    UiRenderer::DrawPageSlot(payload.page_slot_snapshot_variants[i],
+                             static_cast<SlotIndex>(i));
+  }
 
-  // for (std::uint8_t i = 0; i < static_cast<std::uint8_t>(SlotIndex::COUNT);
-  //      i++) {
-  //   const SlotIndex slot_index = static_cast<SlotIndex>(i);
-  //   RtosPayload_PageSlotRender* payload =
-  //   &panel_render_payload.page_slots[i]; PageSlotType type =
-  //   Utils::FromRtosEnumValue<PageSlotType>(
-  //       payload->rtos_enum_value_page_slot_type);
-  //   if (type == PageSlotType::MENU) {
-  //     RtosPayload_MenuRender* menu_render_payload = &payload->data.menu;
-  //     MenuIconEncoding icon_encoding =
-  //         Utils::FromRtosEnumValue<MenuIconEncoding>(
-  //             menu_render_payload->rtos_enum_value16_menu_icon_encoding);
-  //     UiRenderer::DrawMenu(icon_encoding, menu_render_payload->label,
-  //                          slot_index);
-  //   } else if (type == PageSlotType::PARAMETER) {
-  //     RtosPayload_ParameterRender* parameter_render_payload =
-  //         &payload->data.parameter;
-  //     ParameterModel::Parameter parameter{
-  //         parameter_render_payload->rtos_parameter_copy};
-  //     UiRenderer::DrawParameter(parameter, parameter_render_payload->label,
-  //                               slot_index);
-  //   }
-  // }
-
-  // Gmg12864::Driver::GetInstance().sendBuffer();
+  Gmg12864::Driver::GetInstance().sendBuffer();
 
   return TASK_STATUS_OK;
 }
