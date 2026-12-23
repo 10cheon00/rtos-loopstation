@@ -384,8 +384,27 @@ static void TransitionTrackStateMachine(
       track_entry.state_machine.GetCurrentState().GetNextStateIdFrom(
           action_id, transition_condition);
 
-  if (TrackStateMachine::IsReservation(next_state_id)) {
-    TryStartLoopQuantizationTimer(track_entry, action_id, transition_condition);
+  // TODO:
+  // 루프 싱크 테스트 전까지 예약 상태를 건너뛰고 즉시 전이한다.
+  // if (TrackStateMachine::IsReservation(next_state_id)) {
+  //   TryStartLoopQuantizationTimer(track_entry, action_id,
+  //   transition_condition);
+  // }
+  switch (next_state_id) {
+    case TrackStateMachine::Id::RESERVED_RECORDING:
+      next_state_id = TrackStateMachine::Id::RECORDING;
+      break;
+    case TrackStateMachine::Id::RESERVED_PLAYING:
+      next_state_id = TrackStateMachine::Id::PLAYING;
+      break;
+    case TrackStateMachine::Id::RESERVED_STOPPING:
+      next_state_id = TrackStateMachine::Id::STOPPED;
+      break;
+    case TrackStateMachine::Id::RESERVED_OVERDUBBING:
+      next_state_id = TrackStateMachine::Id::OVERDUBBING;
+      break;
+    default:
+      break;
   }
 
   if (id == TrackStateMachine::Id::IDLE) {
@@ -407,8 +426,8 @@ static void TransitionTrackStateMachine(
   } else if (id == TrackStateMachine::Id::PLAYING &&
              transition_condition == TrackStateMachine::TransitionCondition::
                                          OTHER_TRACK_RECORDING) {
-    TransitionRecordingOrOverdubbingTrackTo(
-        TrackStateMachine::Id::RESERVED_PLAYING);
+    // 루프 싱크 복구 시 RESERVED_PLAYING으로 전이한다.
+    TransitionRecordingOrOverdubbingTrackTo(TrackStateMachine::Id::PLAYING);
   }
 
   // 모든 트랙이 Inactive일 때 이번 전이로 인해 트랙의 Id가 Inactive에서
