@@ -39,6 +39,9 @@ enum class ButtonId : std::uint8_t {
   TRACK_5_PLAY_RECORD,
   TRACK_5_STOP,
   ALL_START_STOP,
+  UNDO_REDO,
+  RHYTHM,
+  TEMPO,
   COUNT,
 };
 
