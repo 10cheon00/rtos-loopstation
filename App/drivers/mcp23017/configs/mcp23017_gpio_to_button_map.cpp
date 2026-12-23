@@ -53,6 +53,7 @@ static constexpr EnumMap<GpioId, ButtonId> gpio_to_button_map{
     {GpioId::BUTTON_TRACK_5_PLAY_RECORD,
      ButtonId::TRACK_5_PLAY_RECORD},
     {GpioId::BUTTON_TRACK_5_STOP, ButtonId::TRACK_5_STOP},
+    {GpioId::BUTTON_ALL_START_STOP, ButtonId::ALL_START_STOP},
 };
 
 ButtonId Get(GpioId gpio_id) { return gpio_to_button_map[gpio_id]; }

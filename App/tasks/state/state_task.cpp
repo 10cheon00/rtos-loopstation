@@ -65,6 +65,7 @@ static void TransitionTrackStateMachine(
     TrackStateMachine::TransitionCondition transition_condition);
 static void TransitionRecordingOrOverdubbingTrackTo(
     TrackStateMachine::Id next_state_id);
+static bool IsTrackStoppedOrIdle(const TrackEntry& entry);
 static void CalculateMasterBpm();
 static void TryStartLoopQuantizationTimer(
     const TrackEntry& entry, TrackStateMachine::ActionId action_id,
@@ -325,6 +326,39 @@ static void DispatchButtonEventToTrackStateMachine(ButtonEvent& event) {
       TransitionTrackStateMachine(entry, action_id, transition_condition);
     }
   }
+
+  /**
+   * 녹음 중인 트랙이 있으면 루프 싱크에 맞춰 정지, 다른 트랙은 바로 정지
+   * 오버더빙 중인 트랙이 있으면 바로 정지
+   * 녹음 예약중인 트랙은 IDLE로 돌아감
+   *
+   * 모든 트랙의 상태에 따라 정지 방법이 정해짐
+   */
+  if (event.id == ButtonId::ALL_START_STOP) {
+    // 하나라도 재생 상태라면 모든 트랙 정지
+    TrackStateMachine::ActionId action_id =
+        TrackStateMachine::ActionId::ENTER_STOP;
+    if (std::all_of(context.track_entry.begin(), context.track_entry.end(),
+                    IsTrackStoppedOrIdle)) {
+      // 모든 트랙이 정지 상태일 때 재생
+      action_id = TrackStateMachine::ActionId::ENTER_RECORD_PLAY;
+    }
+
+    using Pair = std::pair<TrackEntry*, TrackStateMachine::TransitionCondition>;
+    std::array<Pair, TRACK_COUNT> pairs;
+
+    for (std::size_t i = 0; i < TRACK_COUNT; i++) {
+      pairs[i].first = &context.track_entry[i];
+      pairs[i].second =
+          GetTrackStateTransitionCondition(context.track_entry[i]);
+    }
+    for (auto& pair : pairs) {
+      if (pair.first->state_machine.GetCurrentState().GetId() !=
+          TrackStateMachine::Id::IDLE) {
+        TransitionTrackStateMachine(*pair.first, action_id, pair.second);
+      }
+    }
+  }
 }
 
 static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
@@ -509,6 +543,13 @@ static TickType_t GetTicksUntilNextBeat() {
   TickType_t elapsed_beats_ticks =
       (now_ticks - context.system.beats_start_ticks) % total_beats_ticks;
   return now_ticks + total_beats_ticks - elapsed_beats_ticks;
+}
+
+static bool IsTrackStoppedOrIdle(const TrackEntry& entry) {
+  return entry.state_machine.GetCurrentState().GetId() ==
+             TrackStateMachine::Id::STOPPED ||
+         entry.state_machine.GetCurrentState().GetId() ==
+             TrackStateMachine::Id::IDLE;
 }
 
 static bool IsButtonHoldEventOrDoubleTapEvent(ButtonEvent& event) {
