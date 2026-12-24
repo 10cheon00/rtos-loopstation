@@ -375,12 +375,12 @@ static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
   }
 
   if (other_track_id_counts[TrackStateMachine::Id::IDLE] == OTHER_TRACK_COUNT) {
-    return TrackStateMachine::TransitionCondition::ALL_IDLE_TRACK;
+    return TrackStateMachine::TransitionCondition::ALL_OTHER_TRACK_IDLE_TRACK;
   }
   if (other_track_id_counts[TrackStateMachine::Id::IDLE] +
           other_track_id_counts[TrackStateMachine::Id::STOPPED] ==
       OTHER_TRACK_COUNT) {
-    return TrackStateMachine::TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK;
+    return TrackStateMachine::TransitionCondition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK;
   }
   if (other_track_id_counts[TrackStateMachine::Id::IDLE] +
           other_track_id_counts[TrackStateMachine::Id::STOPPED] +
@@ -454,7 +454,7 @@ static void TransitionTrackStateMachine(
     }
   } else if (id == TrackStateMachine::Id::RECORDING &&
              transition_condition ==
-                 TrackStateMachine::TransitionCondition::ALL_IDLE_TRACK) {
+                 TrackStateMachine::TransitionCondition::ALL_OTHER_TRACK_IDLE_TRACK) {
     // 최초 녹음 종료 시 BPM 계산
     CalculateMasterBpm();
   } else if (id == TrackStateMachine::Id::PLAYING &&
@@ -467,7 +467,7 @@ static void TransitionTrackStateMachine(
   // 모든 트랙이 Inactive일 때 이번 전이로 인해 트랙의 Id가 Inactive에서
   // Active로 바뀐다면 마디 시작 틱을 기록
   if (transition_condition ==
-          TrackStateMachine::TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK &&
+          TrackStateMachine::TransitionCondition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK &&
       TrackStateMachine::IsInactive(id) &&
       TrackStateMachine::IsActive(next_state_id)) {
     context.system.beats_start_ticks = osKernelGetTickCount();
@@ -531,7 +531,7 @@ static void TryStartLoopQuantizationTimer(
 }
 
 static TickType_t GetTicksUntilNextBeat() {
-  // ALL_IDLE_OR_STOPPED 조건에서 아무 트랙이나 최초로 PLAYING이나 RECORDING
+  // ALL_OTHER_TRACK_IDLE_OR_STOPPED 조건에서 아무 트랙이나 최초로 PLAYING이나 RECORDING
   // 상태가 된 틱을 기억하고, BPM에 따라 한 마디의 길이를 틱으로 변환 후 다음
   // 마디가 시작되는 틱을 계산
   //
