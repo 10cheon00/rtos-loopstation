@@ -8,8 +8,8 @@ using Condition = TransitionCondition;
 constexpr TransitionMap idle_transition_map{
     {ActionId::ENTER_RECORD_PLAY,
      {
-         {Condition::ALL_IDLE_TRACK, Id::RECORDING},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RECORDING},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::RECORDING},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::RECORDING},
          {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_RECORDING},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::RECORDING},
          {Condition::OTHER_TRACK_RECORDING, Id::RESERVED_RECORDING},
@@ -17,8 +17,8 @@ constexpr TransitionMap idle_transition_map{
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::ALL_IDLE_TRACK, Id::IDLE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::IDLE},
          {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
          {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
@@ -26,8 +26,8 @@ constexpr TransitionMap idle_transition_map{
      }},
     {ActionId::ENTER_RESET,
      {
-         {Condition::ALL_IDLE_TRACK, Id::IDLE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::IDLE},
          {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
          {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
@@ -38,8 +38,8 @@ constexpr TransitionMap idle_transition_map{
 constexpr TransitionMap recording_transition_map{
     {ActionId::ENTER_RECORD_PLAY,
      {
-         {Condition::ALL_IDLE_TRACK, Id::PLAYING},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RESERVED_PLAYING},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::PLAYING},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::RESERVED_PLAYING},
          {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_PLAYING},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::NONE},
@@ -47,17 +47,17 @@ constexpr TransitionMap recording_transition_map{
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::ALL_IDLE_TRACK, Id::STOPPED},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RESERVED_STOPPING},
-         {Condition::OTHER_TRACK_PLAYING, Id::RECORDING},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::STOPPED},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::RESERVED_STOPPING},
+         {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_STOPPING},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_OVERDUBBING, Id::NONE},
      }},
     {ActionId::ENTER_RESET,
      {
-         {Condition::ALL_IDLE_TRACK, Id::IDLE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::IDLE},
          {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
          {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
@@ -68,8 +68,8 @@ constexpr TransitionMap recording_transition_map{
 constexpr TransitionMap playing_transition_map{
     {ActionId::ENTER_RECORD_PLAY,
      {
-         {Condition::ALL_IDLE_TRACK, Id::OVERDUBBING},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::OVERDUBBING},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::OVERDUBBING},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::OVERDUBBING},
          {Condition::OTHER_TRACK_PLAYING, Id::OVERDUBBING},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::RESERVED_OVERDUBBING},
@@ -77,8 +77,8 @@ constexpr TransitionMap playing_transition_map{
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::ALL_IDLE_TRACK, Id::STOPPED},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::STOPPED},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::STOPPED},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::STOPPED},
          {Condition::OTHER_TRACK_PLAYING, Id::STOPPED},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::STOPPED},
@@ -86,8 +86,8 @@ constexpr TransitionMap playing_transition_map{
      }},
     {ActionId::ENTER_RESET,
      {
-         {Condition::ALL_IDLE_TRACK, Id::IDLE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::IDLE},
          {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
          {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
@@ -98,8 +98,8 @@ constexpr TransitionMap playing_transition_map{
 constexpr TransitionMap stopped_transition_map{
     {ActionId::ENTER_RECORD_PLAY,
      {
-         {Condition::ALL_IDLE_TRACK, Id::PLAYING},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::PLAYING},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::PLAYING},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::PLAYING},
          {Condition::OTHER_TRACK_PLAYING, Id::PLAYING},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::PLAYING},
          {Condition::OTHER_TRACK_RECORDING, Id::PLAYING},
@@ -107,8 +107,8 @@ constexpr TransitionMap stopped_transition_map{
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::ALL_IDLE_TRACK, Id::STOPPED},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::STOPPED},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::STOPPED},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::STOPPED},
          {Condition::OTHER_TRACK_PLAYING, Id::STOPPED},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::STOPPED},
          {Condition::OTHER_TRACK_RECORDING, Id::STOPPED},
@@ -116,8 +116,8 @@ constexpr TransitionMap stopped_transition_map{
      }},
     {ActionId::ENTER_RESET,
      {
-         {Condition::ALL_IDLE_TRACK, Id::IDLE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::IDLE},
          {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
          {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
@@ -128,8 +128,8 @@ constexpr TransitionMap stopped_transition_map{
 constexpr TransitionMap overdubbing_transition_map{
     {ActionId::ENTER_RECORD_PLAY,
      {
-         {Condition::ALL_IDLE_TRACK, Id::PLAYING},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::PLAYING},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::PLAYING},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::PLAYING},
          {Condition::OTHER_TRACK_PLAYING, Id::PLAYING},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::NONE},
@@ -137,8 +137,8 @@ constexpr TransitionMap overdubbing_transition_map{
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::ALL_IDLE_TRACK, Id::STOPPED},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::STOPPED},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::STOPPED},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::STOPPED},
          {Condition::OTHER_TRACK_PLAYING, Id::STOPPED},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::NONE},
@@ -146,8 +146,8 @@ constexpr TransitionMap overdubbing_transition_map{
      }},
     {ActionId::ENTER_RESET,
      {
-         {Condition::ALL_IDLE_TRACK, Id::IDLE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::IDLE},
          {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
          {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
@@ -158,8 +158,8 @@ constexpr TransitionMap overdubbing_transition_map{
 constexpr TransitionMap reserved_recording_transition_map{
     {ActionId::ENTER_RECORD_PLAY,
      {
-         {Condition::ALL_IDLE_TRACK, Id::NONE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::NONE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::NONE},
          {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_RECORDING},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::RESERVED_RECORDING},
@@ -167,8 +167,8 @@ constexpr TransitionMap reserved_recording_transition_map{
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::ALL_IDLE_TRACK, Id::IDLE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::IDLE},
          {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
          {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
@@ -176,8 +176,8 @@ constexpr TransitionMap reserved_recording_transition_map{
      }},
     {ActionId::ENTER_RESET,
      {
-         {Condition::ALL_IDLE_TRACK, Id::IDLE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::IDLE},
          {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
          {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
@@ -188,8 +188,8 @@ constexpr TransitionMap reserved_recording_transition_map{
 constexpr TransitionMap reserved_playing_transition_map{
     {ActionId::ENTER_RECORD_PLAY,
      {
-         {Condition::ALL_IDLE_TRACK, Id::NONE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RESERVED_PLAYING},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::RESERVED_PLAYING},
          {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_PLAYING},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::NONE},
@@ -197,8 +197,8 @@ constexpr TransitionMap reserved_playing_transition_map{
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::ALL_IDLE_TRACK, Id::NONE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RESERVED_STOPPING},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::RESERVED_STOPPING},
          {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_STOPPING},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::NONE},
@@ -206,8 +206,8 @@ constexpr TransitionMap reserved_playing_transition_map{
      }},
     {ActionId::ENTER_RESET,
      {
-         {Condition::ALL_IDLE_TRACK, Id::IDLE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::IDLE},
          {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
          {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
@@ -218,8 +218,8 @@ constexpr TransitionMap reserved_playing_transition_map{
 constexpr TransitionMap reserved_stopping_transition_map{
     {ActionId::ENTER_RECORD_PLAY,
      {
-         {Condition::ALL_IDLE_TRACK, Id::NONE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RESERVED_STOPPING},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::RESERVED_STOPPING},
          {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_STOPPING},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::NONE},
@@ -227,8 +227,8 @@ constexpr TransitionMap reserved_stopping_transition_map{
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::ALL_IDLE_TRACK, Id::NONE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::RESERVED_PLAYING},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::RESERVED_PLAYING},
          {Condition::OTHER_TRACK_PLAYING, Id::RESERVED_PLAYING},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::NONE},
@@ -236,8 +236,8 @@ constexpr TransitionMap reserved_stopping_transition_map{
      }},
     {ActionId::ENTER_RESET,
      {
-         {Condition::ALL_IDLE_TRACK, Id::IDLE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::IDLE},
          {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
          {Condition::OTHER_TRACK_RECORDING, Id::IDLE},
@@ -248,8 +248,8 @@ constexpr TransitionMap reserved_stopping_transition_map{
 constexpr TransitionMap reserved_overdubbing_transition_map{
     {ActionId::ENTER_RECORD_PLAY,
      {
-         {Condition::ALL_IDLE_TRACK, Id::NONE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::NONE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::NONE},
          {Condition::OTHER_TRACK_PLAYING, Id::NONE},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::RESERVED_OVERDUBBING},
@@ -257,8 +257,8 @@ constexpr TransitionMap reserved_overdubbing_transition_map{
      }},
     {ActionId::ENTER_STOP,
      {
-         {Condition::ALL_IDLE_TRACK, Id::NONE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::PLAYING},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::NONE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::PLAYING},
          {Condition::OTHER_TRACK_PLAYING, Id::PLAYING},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::NONE},
          {Condition::OTHER_TRACK_RECORDING, Id::PLAYING},
@@ -266,8 +266,8 @@ constexpr TransitionMap reserved_overdubbing_transition_map{
      }},
     {ActionId::ENTER_RESET,
      {
-         {Condition::ALL_IDLE_TRACK, Id::IDLE},
-         {Condition::ALL_IDLE_OR_STOPPED_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_TRACK, Id::IDLE},
+         {Condition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK, Id::IDLE},
          {Condition::OTHER_TRACK_PLAYING, Id::IDLE},
          {Condition::OTHER_TRACK_FIRST_RECORDING, Id::IDLE},
          {Condition::OTHER_TRACK_RECORDING, Id::IDLE},

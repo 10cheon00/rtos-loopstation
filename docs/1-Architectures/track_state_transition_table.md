@@ -66,8 +66,8 @@ change_history:
     <tr>
       <th scope="col" style="border: 1px solid #4a4a4a;">내 트랙 현재 상태</th>
       <th scope="col" style="border: 1px solid #4a4a4a;">입력 이벤트</th>
-      <th scope="col" style="border: 1px solid #4a4a4a;">초기 상태<br><code>ALL_IDLE</code></th>
-      <th scope="col" style="border: 1px solid #4a4a4a;">활성 트랙 없음<br><code>ALL_IDLE_OR_STOPPED</code></th>
+      <th scope="col" style="border: 1px solid #4a4a4a;">초기 상태<br><code>ALL_OTHER_TRACK_IDLE</code></th>
+      <th scope="col" style="border: 1px solid #4a4a4a;">활성 트랙 없음<br><code>ALL_OTHER_TRACK_IDLE_OR_STOPPED</code></th>
       <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 재생중<br><code>OTHER_TRACK_PLAYING</code></th>
       <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 최초 녹음중<br> <code>OTHER_TRACK_FIRST_RECORDING</code></th>
       <th scope="col" style="border: 1px solid #4a4a4a;">다른 트랙 녹음중<br><code>OTHER_TRACK_RECORDING</code></th>
@@ -121,8 +121,7 @@ change_history:
       <th scope="rowgroup" rowspan="3" valign="middle" style="border: 1px solid #4a4a4a;"><code>RECORDING</code></th>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_RECORD_PLAY</code></th>
       <td valign="middle" style="border: 1px solid #4a4a4a;"><code>PLAYING</code> <br><code>*BPM</code></td>
-      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_PLAYING</code></td>
-      <td style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_PLAYING</code></td>
+      <td colspan="2"  valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_PLAYING</code></td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
@@ -130,8 +129,7 @@ change_history:
     <tr>
       <th scope="row" style="border: 1px solid #4a4a4a;"><code>ENTER_STOP</code></th>
       <td valign="middle" style="border: 1px solid #4a4a4a;"><code>STOPPED</code> <br><code>*BPM</code></td>
-      <td valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_STOPPING</code></td>
-      <td style="border: 1px solid #4a4a4a;"><code>RECORDING</code></td>
+      <td colspan="2" valign="middle" style="border: 1px solid #4a4a4a; background-color: #fff2cc;"><code>RESERVED_STOPPING</code></td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
       <td style="border: 1px solid #4a4a4a;"> - </td>
       <td style="border: 1px solid #4a4a4a;"> - </td>

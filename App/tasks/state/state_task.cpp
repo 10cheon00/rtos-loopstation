@@ -65,6 +65,7 @@ static void TransitionTrackStateMachine(
     TrackStateMachine::TransitionCondition transition_condition);
 static void TransitionRecordingOrOverdubbingTrackTo(
     TrackStateMachine::Id next_state_id);
+static bool IsTrackStoppedOrIdle(const TrackEntry& entry);
 static void CalculateMasterBpm();
 static void TryStartLoopQuantizationTimer(
     const TrackEntry& entry, TrackStateMachine::ActionId action_id,
@@ -325,6 +326,39 @@ static void DispatchButtonEventToTrackStateMachine(ButtonEvent& event) {
       TransitionTrackStateMachine(entry, action_id, transition_condition);
     }
   }
+
+  /**
+   * 녹음 중인 트랙이 있으면 루프 싱크에 맞춰 정지, 다른 트랙은 바로 정지
+   * 오버더빙 중인 트랙이 있으면 바로 정지
+   * 녹음 예약중인 트랙은 IDLE로 돌아감
+   *
+   * 모든 트랙의 상태에 따라 정지 방법이 정해짐
+   */
+  if (event.id == ButtonId::ALL_START_STOP) {
+    // 하나라도 재생 상태라면 모든 트랙 정지
+    TrackStateMachine::ActionId action_id =
+        TrackStateMachine::ActionId::ENTER_STOP;
+    if (std::all_of(context.track_entry.begin(), context.track_entry.end(),
+                    IsTrackStoppedOrIdle)) {
+      // 모든 트랙이 정지 상태일 때 재생
+      action_id = TrackStateMachine::ActionId::ENTER_RECORD_PLAY;
+    }
+
+    using Pair = std::pair<TrackEntry*, TrackStateMachine::TransitionCondition>;
+    std::array<Pair, TRACK_COUNT> pairs;
+
+    for (std::size_t i = 0; i < TRACK_COUNT; i++) {
+      pairs[i].first = &context.track_entry[i];
+      pairs[i].second =
+          GetTrackStateTransitionCondition(context.track_entry[i]);
+    }
+    for (auto& pair : pairs) {
+      if (pair.first->state_machine.GetCurrentState().GetId() !=
+          TrackStateMachine::Id::IDLE) {
+        TransitionTrackStateMachine(*pair.first, action_id, pair.second);
+      }
+    }
+  }
 }
 
 static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
@@ -341,12 +375,12 @@ static TrackStateMachine::TransitionCondition GetTrackStateTransitionCondition(
   }
 
   if (other_track_id_counts[TrackStateMachine::Id::IDLE] == OTHER_TRACK_COUNT) {
-    return TrackStateMachine::TransitionCondition::ALL_IDLE_TRACK;
+    return TrackStateMachine::TransitionCondition::ALL_OTHER_TRACK_IDLE_TRACK;
   }
   if (other_track_id_counts[TrackStateMachine::Id::IDLE] +
           other_track_id_counts[TrackStateMachine::Id::STOPPED] ==
       OTHER_TRACK_COUNT) {
-    return TrackStateMachine::TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK;
+    return TrackStateMachine::TransitionCondition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK;
   }
   if (other_track_id_counts[TrackStateMachine::Id::IDLE] +
           other_track_id_counts[TrackStateMachine::Id::STOPPED] +
@@ -384,8 +418,27 @@ static void TransitionTrackStateMachine(
       track_entry.state_machine.GetCurrentState().GetNextStateIdFrom(
           action_id, transition_condition);
 
-  if (TrackStateMachine::IsReservation(next_state_id)) {
-    TryStartLoopQuantizationTimer(track_entry, action_id, transition_condition);
+  // TODO:
+  // 루프 싱크 테스트 전까지 예약 상태를 건너뛰고 즉시 전이한다.
+  // if (TrackStateMachine::IsReservation(next_state_id)) {
+  //   TryStartLoopQuantizationTimer(track_entry, action_id,
+  //   transition_condition);
+  // }
+  switch (next_state_id) {
+    case TrackStateMachine::Id::RESERVED_RECORDING:
+      next_state_id = TrackStateMachine::Id::RECORDING;
+      break;
+    case TrackStateMachine::Id::RESERVED_PLAYING:
+      next_state_id = TrackStateMachine::Id::PLAYING;
+      break;
+    case TrackStateMachine::Id::RESERVED_STOPPING:
+      next_state_id = TrackStateMachine::Id::STOPPED;
+      break;
+    case TrackStateMachine::Id::RESERVED_OVERDUBBING:
+      next_state_id = TrackStateMachine::Id::OVERDUBBING;
+      break;
+    default:
+      break;
   }
 
   if (id == TrackStateMachine::Id::IDLE) {
@@ -401,20 +454,20 @@ static void TransitionTrackStateMachine(
     }
   } else if (id == TrackStateMachine::Id::RECORDING &&
              transition_condition ==
-                 TrackStateMachine::TransitionCondition::ALL_IDLE_TRACK) {
+                 TrackStateMachine::TransitionCondition::ALL_OTHER_TRACK_IDLE_TRACK) {
     // 최초 녹음 종료 시 BPM 계산
     CalculateMasterBpm();
   } else if (id == TrackStateMachine::Id::PLAYING &&
              transition_condition == TrackStateMachine::TransitionCondition::
                                          OTHER_TRACK_RECORDING) {
-    TransitionRecordingOrOverdubbingTrackTo(
-        TrackStateMachine::Id::RESERVED_PLAYING);
+    // 루프 싱크 복구 시 RESERVED_PLAYING으로 전이한다.
+    TransitionRecordingOrOverdubbingTrackTo(TrackStateMachine::Id::PLAYING);
   }
 
   // 모든 트랙이 Inactive일 때 이번 전이로 인해 트랙의 Id가 Inactive에서
   // Active로 바뀐다면 마디 시작 틱을 기록
   if (transition_condition ==
-          TrackStateMachine::TransitionCondition::ALL_IDLE_OR_STOPPED_TRACK &&
+          TrackStateMachine::TransitionCondition::ALL_OTHER_TRACK_IDLE_OR_STOPPED_TRACK &&
       TrackStateMachine::IsInactive(id) &&
       TrackStateMachine::IsActive(next_state_id)) {
     context.system.beats_start_ticks = osKernelGetTickCount();
@@ -478,7 +531,7 @@ static void TryStartLoopQuantizationTimer(
 }
 
 static TickType_t GetTicksUntilNextBeat() {
-  // ALL_IDLE_OR_STOPPED 조건에서 아무 트랙이나 최초로 PLAYING이나 RECORDING
+  // ALL_OTHER_TRACK_IDLE_OR_STOPPED 조건에서 아무 트랙이나 최초로 PLAYING이나 RECORDING
   // 상태가 된 틱을 기억하고, BPM에 따라 한 마디의 길이를 틱으로 변환 후 다음
   // 마디가 시작되는 틱을 계산
   //
@@ -490,6 +543,13 @@ static TickType_t GetTicksUntilNextBeat() {
   TickType_t elapsed_beats_ticks =
       (now_ticks - context.system.beats_start_ticks) % total_beats_ticks;
   return now_ticks + total_beats_ticks - elapsed_beats_ticks;
+}
+
+static bool IsTrackStoppedOrIdle(const TrackEntry& entry) {
+  return entry.state_machine.GetCurrentState().GetId() ==
+             TrackStateMachine::Id::STOPPED ||
+         entry.state_machine.GetCurrentState().GetId() ==
+             TrackStateMachine::Id::IDLE;
 }
 
 static bool IsButtonHoldEventOrDoubleTapEvent(ButtonEvent& event) {
