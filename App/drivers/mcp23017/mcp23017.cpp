@@ -48,8 +48,8 @@ static const AddressInterruptPinMap interrupt_pin_map[] = {
     {.address = Address::b011, .gpio_interrupt_pin = GPIO_PIN_0},
     {.address = Address::b101, .gpio_interrupt_pin = GPIO_PIN_4},
     // TODO:
-    // I2C 문제가 해결되기 전까지 b111 모듈 초기화는 건너뛰기
-    // {.address = Address::b111, .gpio_interrupt_pin = GPIO_PIN_8},
+    // I2C 문제가 해결되기 전까지 b110 모듈 초기화는 건너뛰기
+    {.address = Address::b110, .gpio_interrupt_pin = GPIO_PIN_8},
 };
 static const size_t interrupt_pin_map_count = ARRAY_COUNT(interrupt_pin_map);
 
@@ -253,7 +253,7 @@ Status Driver::UpdateLedStateLocked(Address address, GpioId led_gpio_id,
 }
 
 Status Driver::ReadRegister(Address address, uint8_t reg, uint8_t* value) {
-  HAL_StatusTypeDef status = HAL_Modified_I2C_Mem_Read(
+  HAL_StatusTypeDef status = HAL_I2C_Mem_Read(
       hi2c, static_cast<std::uint8_t>(address) << 1, reg, I2C_MEMADD_SIZE_8BIT,
       value, 1, MCP23017_TIMEOUT_MS);
   if (status == HAL_OK) {
@@ -263,7 +263,7 @@ Status Driver::ReadRegister(Address address, uint8_t reg, uint8_t* value) {
 }
 
 Status Driver::WriteRegister(Address address, uint8_t reg, uint8_t value) {
-  HAL_StatusTypeDef status = HAL_Modified_I2C_Mem_Write(
+  HAL_StatusTypeDef status = HAL_I2C_Mem_Write(
       hi2c, static_cast<std::uint8_t>(address) << 1, reg, I2C_MEMADD_SIZE_8BIT,
       &value, 1, MCP23017_TIMEOUT_MS);
   if (status == HAL_OK) {

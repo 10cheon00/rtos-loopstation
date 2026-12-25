@@ -17,7 +17,7 @@ enum class Address : std::uint8_t {
   b001 = (0x20 | 0b001),
   b101 = (0x20 | 0b101),
   b011 = (0x20 | 0b011),
-  b111 = (0x20 | 0b111),
+  b110 = (0x20 | 0b110),
 };
 using PinMask = std::uint8_t;
 using PinStates = std::uint8_t;
