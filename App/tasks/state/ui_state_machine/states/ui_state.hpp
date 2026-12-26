@@ -109,6 +109,9 @@ class FixedPanelState : public State {
   }
 };
 
+/**
+ * 런타임에 속성이 변경될 수 있는 상태임을 의미함.
+ */
 class DynamicPanelState : public State {
  public:
   DynamicPanelState(Id id, PageGroup& page_group, const char* label)
@@ -145,6 +148,13 @@ class FxEditState : public DynamicPanelState {
   FxEditState(PageGroup& page_group)
       : DynamicPanelState(UiStateMachine::Id::FX_EDIT, page_group,
                           "?Fx ? EDIT") {}
+};
+
+class TrackEditState : public DynamicPanelState {
+ public:
+  TrackEditState(PageGroup& page_group)
+      : DynamicPanelState(UiStateMachine::Id::TRACK_EDIT, page_group,
+                          "TRACK ? EDIT") {}
 };
 
 }  // namespace UiStateMachine

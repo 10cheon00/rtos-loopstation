@@ -7,6 +7,7 @@
 #include "page.hpp"
 #include "page_slot.hpp"
 #include "parameter_id.hpp"
+#include "track_parameter_id.hpp"
 #include "ui_state_id.hpp"
 
 class PageGroup {
@@ -85,26 +86,25 @@ class SystemSettingPageGroup : public FixedPageGroup<1> {
 class FxTypePageGroup : public FixedPageGroup<1> {
  public:
   FxTypePageGroup()
-      : FixedPageGroup<1>(Page{
-            ParameterSlot{ParameterRef{FxParameterRef{
-                              Fx::ParameterId::FX_SYSTEM_SELECTED_FX}},
-                          "TYPE"},
-            PageSlot{}, PageSlot{}, PageSlot{}}) {}
+      : FixedPageGroup<1>(
+            Page{ParameterSlot{ParameterRef{FxParameterRef{
+                                   Fx::ParameterId::FX_SYSTEM_SELECTED_FX}},
+                               "TYPE"},
+                 PageSlot{}, PageSlot{}, PageSlot{}}) {}
 };
 
 class NoneEditPageGroup : public FixedPageGroup<1> {
  public:
   NoneEditPageGroup()
-      : FixedPageGroup<1>(
-            Page{
-                 ParameterSlot{ParameterRef{FxParameterRef{
-                                  Fx::ParameterId::FX_SYSTEM_SELECTED_FX,
-                              }},
-                              "TYPE"},
-                PageSlot{},
-                PageSlot{},
-                PageSlot{},
-            }) {}
+      : FixedPageGroup<1>(Page{
+            ParameterSlot{ParameterRef{FxParameterRef{
+                              Fx::ParameterId::FX_SYSTEM_SELECTED_FX,
+                          }},
+                          "TYPE"},
+            PageSlot{},
+            PageSlot{},
+            PageSlot{},
+        }) {}
 };
 
 class LpfEditPageGroup : public FixedPageGroup<2> {
@@ -137,6 +137,31 @@ class LpfEditPageGroup : public FixedPageGroup<2> {
                 PageSlot{},
                 PageSlot{},
                 PageSlot{},
+            }) {}
+};
+
+/**
+ * TODO:
+ * 보여줄 트랙 정보
+ * - 리버스
+ * - 볼륨
+ * - Pan
+ * - 원샷모드
+ * - Ifx, Tfx 적용
+ * - 플레이모드(싱글, 멀티)
+ * - 시작모드(즉시, 페이드인)
+ * - 종료모드(즉시, 페이드아웃)
+ * - measure
+ * - 루프 싱크
+ * - 템포 싱크
+ */
+class TrackEditPageGroup : public FixedPageGroup<1> {
+ public:
+  TrackEditPageGroup()
+      : FixedPageGroup<1>(
+            Page{
+                ParameterSlot{
+                    ParameterRef{TrackParameterRef{Track::ParameterId::NONE}}, "NONE"},
             }) {}
 };
 

@@ -8,6 +8,7 @@ static constexpr EnumMap<UiStateMachine::Id, UiStateMachine::Id> parent{
     {UiStateMachine::Id::SETTING, UiStateMachine::Id::HOME},
     {UiStateMachine::Id::SYSTEM_SETTING, UiStateMachine::Id::SETTING},
     {UiStateMachine::Id::FX_EDIT, UiStateMachine::Id::HOME},
+    {UiStateMachine::Id::TRACK_EDIT, UiStateMachine::Id::HOME},
 };
 
 UiStateMachine::Id UiStateNavigationTree_GetParent(UiStateMachine::Id id) {
