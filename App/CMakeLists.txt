@@ -122,11 +122,11 @@ target_include_directories(loopstation_app PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/ui_state_machine/states
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/track_state_machine
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/track_state_machine/configs
-    ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/track_state_machine/setting
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/track_state_machine/states
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/system
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/audio
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/audio/fx
+    ${CMAKE_CURRENT_SOURCE_DIR}/tasks/audio/track
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/audio/dsp
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/audio/dsp/fx
     ${CMAKE_CURRENT_SOURCE_DIR}/stores
