@@ -26,6 +26,8 @@ enum class Id : std::uint8_t {
   COUNT,
 };
 
+using TrackIdArray = std::array<TrackStateMachine::Id, TRACK_COUNT>;
+
 inline constexpr Id ACTIVE_IDS[] = {
     Id::RECORDING, Id::RESERVED_STOPPING,    Id::RESERVED_PLAYING,
     Id::PLAYING,   Id::RESERVED_OVERDUBBING, Id::OVERDUBBING,

@@ -5,15 +5,16 @@
 #include <cstdbool>
 #include <cstdint>
 
+#include "display_messages.h"
 #include "enum_map.hpp"
 #include "page.hpp"
 #include "page_group.hpp"
+#include "page_navigation_bitset.hpp"
 #include "ui_state_id.hpp"
 
 namespace UiStateMachine {
 
-#define PANEL_LABEL_LENGTH 16
-using LabelCharArray = std::array<char, PANEL_LABEL_LENGTH>;
+using LabelCharArray = std::array<char, DISPLAY_PANEL_LABEL_CAPACITY>;
 
 constexpr LabelCharArray MakePanelLabel(const char* text) {
   LabelCharArray label{};
@@ -57,6 +58,17 @@ class State {
   bool CanIncreasePageIndex() { return page_index + 1 < GetPageGroupCount(); }
 
   bool CanDecreasePageIndex() { return page_index > 0; }
+
+  PageNavigationBitset GetPageNavigationBitset() {
+    PageNavigationBitset bitset;
+    if (CanDecreasePageIndex()) {
+      bitset |= PageNavigation::LEFT_ARROW;
+    }
+    if (CanIncreasePageIndex()) {
+      bitset |= PageNavigation::RIGHT_ARROW;
+    }
+    return bitset;
+  }
 
   std::size_t GetPageGroupCount() { return GetPanel().page_group->GetCount(); }
 
