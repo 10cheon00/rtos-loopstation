@@ -24,16 +24,10 @@ class Page {
     return this->page_slots[static_cast<std::size_t>(index)];
   }
 
-  template <typename PageSlotType>
-  bool IsTypeAt(SlotIndex index) {
-    return std::holds_alternative<PageSlotType>(this->GetAt(index));
-  }
-
  private:
   std::array<PageSlotVariant, static_cast<std::size_t>(SlotIndex::COUNT)>
       page_slots;
   PageSlotVariant dummy_page_slot{PageSlot{}};
 };
-
 
 #endif

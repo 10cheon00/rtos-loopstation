@@ -135,7 +135,10 @@ void Run(void) {
       }
       HandleStateEvent(state_event_variant);
 
-      EventSnapshotUpdater::UpdateDisplaySnapshot(display_snapshot);
+      EventSnapshotUpdater::UpdateDisplaySnapshot(
+          display_snapshot, {
+            .ui_state = context.ui_state_machine.GetCurrentState(),
+            .fx_selection = context.fx_selection});
 
       std::transform(
           context.track_entries.begin(), context.track_entries.end(),

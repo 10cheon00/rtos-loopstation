@@ -3,16 +3,23 @@
 
 #include "audio_messages.h"
 #include "display_messages.h"
+#include "parameter_updater.hpp"
 #include "track_state_id.hpp"
 #include "track_state_machine_entry.hpp"
+#include "ui_state_machine.hpp"
 
 namespace EventSnapshotUpdater {
 
-void UpdateDisplaySnapshot(RtosMessage_DisplaySnapshot& last_snapshot);
+struct DisplaySnapshotParams {
+  UiStateMachine::State& ui_state;
+  ParameterUpdater::FxSelection& fx_selection;
+};
 
-void UpdateAudioEventSnapshot(
-    RtosMessage_AudioEventSnapshot& snapshot,
-    TrackStateMachine::TrackIdArray& track_ids);
+void UpdateDisplaySnapshot(RtosMessage_DisplaySnapshot& last_snapshot,
+                           const DisplaySnapshotParams params);
+
+void UpdateAudioEventSnapshot(RtosMessage_AudioEventSnapshot& snapshot,
+                              TrackStateMachine::TrackIdArray& track_ids);
 
 }  // namespace EventSnapshotUpdater
 
