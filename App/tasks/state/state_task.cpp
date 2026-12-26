@@ -135,17 +135,17 @@ void Run(void) {
       }
       HandleStateEvent(state_event_variant);
 
-      EventSnapshotUpdater::UpdateDisplaySnapshot(
-          display_snapshot, {
-            .ui_state = context.ui_state_machine.GetCurrentState(),
-            .fx_selection = context.fx_selection});
-
       std::transform(
           context.track_entries.begin(), context.track_entries.end(),
           track_ids.begin(), [](auto& track_entry) {
             return track_entry.state_machine.GetCurrentState().GetId();
           });
 
+      EventSnapshotUpdater::UpdateDisplaySnapshot(
+          display_snapshot,
+          {.ui_state = context.ui_state_machine.GetCurrentState(),
+           .fx_selection = context.fx_selection,
+           track_ids});
       EventSnapshotUpdater::UpdateAudioEventSnapshot(audio_event_snapshot,
                                                      track_ids);
       SendEventSnapshotToMailBox(display_snapshot, audio_event_snapshot);

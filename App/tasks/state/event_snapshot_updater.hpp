@@ -13,6 +13,7 @@ namespace EventSnapshotUpdater {
 struct DisplaySnapshotParams {
   UiStateMachine::State& ui_state;
   ParameterUpdater::FxSelection& fx_selection;
+  TrackStateMachine::TrackIdArray& track_ids;
 };
 
 void UpdateDisplaySnapshot(RtosMessage_DisplaySnapshot& last_snapshot,

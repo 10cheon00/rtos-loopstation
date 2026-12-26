@@ -79,7 +79,9 @@ static constexpr std::array<ParameterModel::Id, TRACK_COUNT> track_volume_ids =
 static bool FillPanelRenderPayload(RtosPayload_PanelRender& payload,
                                    const DisplaySnapshotParams& params);
 
-static bool FillDisplaySnapshotLedRenderPayload(RtosPayload_LedRender& led);
+static bool FillDisplaySnapshotLedRenderPayload(
+    RtosPayload_LedRender& led,
+    const TrackStateMachine::TrackIdArray& track_ids);
 
 // TODO:
 // 디스플레이 스냅샷 생성 코드의 의존성을 낮추기
@@ -90,7 +92,7 @@ void UpdateDisplaySnapshot(RtosMessage_DisplaySnapshot& last_snapshot,
 
   bool is_panel_payload_filled = FillPanelRenderPayload(snapshot.panel, params);
   bool is_led_paylaod_filled =
-      FillDisplaySnapshotLedRenderPayload(snapshot.led);
+      FillDisplaySnapshotLedRenderPayload(snapshot.led, params.track_ids);
 
   if (is_panel_payload_filled && is_led_paylaod_filled) {
     last_snapshot = snapshot;
@@ -117,18 +119,16 @@ static bool FillPanelRenderPayload(RtosPayload_PanelRender& payload,
   return true;
 }
 
-static bool FillDisplaySnapshotLedRenderPayload(RtosPayload_LedRender& led) {
-  //   bool success = Store::FxParameterStore::GetInstance().GetFxStates(
-  //       led.ifx_states, led.tfx_states);
+static bool FillDisplaySnapshotLedRenderPayload(
+    RtosPayload_LedRender& led,
+    const TrackStateMachine::TrackIdArray& track_ids) {
+  bool success = Store::FxParameterStore::GetInstance().GetFxStates(
+      led.ifx_states, led.tfx_states);
 
-  //   for (std::size_t i = 0; i < context.track_entries.size(); i++) {
-  //     led.rtos_enum_value_track_states[i] = Utils::ToRtosEnumValue(
-  //         context.track_entries[i].state_machine.GetCurrentState()->GetId());
-  //   }
-  //   if (!success) {
-  //     return TASK_STATUS_ERROR;
-  //   }
-  //   return TASK_STATUS_OK;
+  for (std::size_t i = 0; i < track_ids.size(); i++) {
+    led.rtos_enum_value_track_states[i] = Utils::ToRtosEnumValue(track_ids[i]);
+  }
+
   return true;
 }
 
