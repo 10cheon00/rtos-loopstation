@@ -2,7 +2,6 @@
 
 #include "mcp23017_gpio_map.hpp"
 #include "mutex_guard.hpp"
-#include "stm32h7xx_hal_copy/mcp23017_i2c_memory.h"
 #include "utils.hpp"
 
 #define IODIRA 0x0
@@ -47,8 +46,6 @@ static const AddressInterruptPinMap interrupt_pin_map[] = {
     {.address = Address::b001, .gpio_interrupt_pin = GPIO_PIN_11},
     {.address = Address::b011, .gpio_interrupt_pin = GPIO_PIN_0},
     {.address = Address::b101, .gpio_interrupt_pin = GPIO_PIN_4},
-    // TODO:
-    // I2C 문제가 해결되기 전까지 b110 모듈 초기화는 건너뛰기
     {.address = Address::b110, .gpio_interrupt_pin = GPIO_PIN_8},
 };
 static const size_t interrupt_pin_map_count = ARRAY_COUNT(interrupt_pin_map);
