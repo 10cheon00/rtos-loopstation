@@ -26,6 +26,7 @@ typedef struct {
 typedef struct {
   osMutexId_t system_parameter_mutex;
   osMutexId_t fx_parameter_mutex;
+  osMutexId_t track_parameter_mutex;
 } StoreInitParams;
 
 typedef struct {
