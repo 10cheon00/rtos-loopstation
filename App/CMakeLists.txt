@@ -85,6 +85,7 @@ target_sources(loopstation_app PRIVATE
 
     ${CMAKE_CURRENT_SOURCE_DIR}/stores/system_parameter_store.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stores/fx_parameter_store.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/stores/track_parameter_store.cpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/gmg12864/gmg12864_lcd.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/mcp23017/mcp23017.cpp
