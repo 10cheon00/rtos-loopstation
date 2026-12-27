@@ -32,6 +32,11 @@ struct ParameterPayloadUpdater {
         });
   }
 
+  void operator()(TrackParameterRef& ref) {
+    // TODO:
+    //
+  }
+
   void operator()(std::monostate& monostate) {
     // NOP;
   }
