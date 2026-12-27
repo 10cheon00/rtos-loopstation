@@ -10,6 +10,8 @@
 #include "state_initparams.h"
 #include "track_config.h"
 #include "track_state_machine_entry.hpp"
+#include "track_index.hpp"
+#include "track_state_machine.hpp"
 #include "ui_state_machine.hpp"
 
 namespace StateTask {
@@ -43,6 +45,7 @@ struct Context {
   UiStateMachine::StateMachine ui_state_machine{ui_state_machine_context};
 
   TrackStateMachine::TrackEntryArray track_entries;
+  TrackIndex selected_track_index; // 마지막으로 수정한 트랙 인덱스
   ParameterUpdater::FxSelection fx_selection;
   Bpm master_bpm;
   LoopQuantization loop_quantization;
