@@ -20,8 +20,7 @@ struct DisplaySnapshotParams {
 void UpdateDisplaySnapshot(RtosMessage_DisplaySnapshot& last_snapshot,
                            const DisplaySnapshotParams params);
 
-void UpdateAudioEventSnapshot(RtosMessage_AudioEventSnapshot& snapshot,
-                              TrackStateMachine::TrackIdArray& track_ids);
+void UpdateAudioEventSnapshot(RtosMessage_AudioEventSnapshot& snapshot);
 
 }  // namespace EventSnapshotUpdater
 

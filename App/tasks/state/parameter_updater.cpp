@@ -9,6 +9,7 @@
 #include "parameter_id.hpp"
 #include "slot_index.hpp"
 #include "system_parameter_store.hpp"
+#include "track_parameter_store.hpp"
 
 namespace ParameterUpdater {
 
@@ -43,16 +44,49 @@ std::optional<FxSelection> GetFxSelectionOrNulloptFromButtonEvent(
  * 저장된 값을 FX 파라미터에 적용한다.
  */
 void Update(AdcConversionEvent& event) {
-  Store::SystemParameterStore::GetInstance().WithParameterLocked(
-      KnobToParameterMap::Get(event.id),
-      [adc_value = event.adc_value](ParameterModel::Parameter& parameter) {
-        auto& knob_value =
-            parameter.GetValue<ParameterModel::UnsignedRangeValue>();
-        parameter.Set(Utils::MapRangeLinear(
-            adc_value, std::numeric_limits<std::uint16_t>::min(),
-            std::numeric_limits<std::uint16_t>::max(), knob_value.min,
-            knob_value.max));
-      });
+  constexpr const EnumMap<KnobId, TrackIndex> KNOB_TO_TRACK_INDEX_MAP = {
+      {KnobId::TRACK_1_VOLUME_FADER, TrackIndex::ONE},
+      {KnobId::TRACK_2_VOLUME_FADER, TrackIndex::TWO},
+      {KnobId::TRACK_3_VOLUME_FADER, TrackIndex::THREE},
+      {KnobId::TRACK_4_VOLUME_FADER, TrackIndex::FOUR},
+      {KnobId::TRACK_5_VOLUME_FADER, TrackIndex::FIVE},
+  };
+
+  switch (event.id) {
+    case KnobId::IFX:
+    case KnobId::TFX:
+      // TODO:
+      // Fx에 관련된 노브인데 시스템 파라미터 저장소에 업데이트중임...
+      Store::SystemParameterStore::GetInstance().WithParameterLocked(
+          KnobToParameterMap::Get(event.id),
+          [adc_value = event.adc_value](ParameterModel::Parameter& parameter) {
+            auto& knob_value =
+                parameter.GetValue<ParameterModel::UnsignedRangeValue>();
+            parameter.Set(Utils::MapRangeLinear(
+                adc_value, std::numeric_limits<std::uint16_t>::min(),
+                std::numeric_limits<std::uint16_t>::max(), knob_value.min,
+                knob_value.max));
+          });
+      break;
+    case KnobId::TRACK_1_VOLUME_FADER:
+    case KnobId::TRACK_2_VOLUME_FADER:
+    case KnobId::TRACK_3_VOLUME_FADER:
+    case KnobId::TRACK_4_VOLUME_FADER:
+    case KnobId::TRACK_5_VOLUME_FADER:
+      Store::TrackParameterStore::GetInstance().WithParameterLocked(
+          KNOB_TO_TRACK_INDEX_MAP[event.id], Track::ParameterId::PLAY_LEVEL,
+          [adc_value = event.adc_value](ParameterModel::Parameter& parameter) {
+            auto& knob_value =
+                parameter.GetValue<ParameterModel::UnsignedRangeValue>();
+            parameter.Set(Utils::MapRangeLinear(
+                adc_value, std::numeric_limits<std::uint16_t>::min(),
+                std::numeric_limits<std::uint16_t>::max(), knob_value.min,
+                knob_value.max));
+          });
+      break;
+    default:
+      break;
+  }
 }
 
 void Update(FxSelection& fx_selection, Page& current_page,

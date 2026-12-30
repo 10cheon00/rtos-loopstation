@@ -151,8 +151,7 @@ void Run(void) {
            .fx_selection = context.fx_selection,
            .track_ids = track_ids,
            .selected_track_index = context.selected_track_index});
-      EventSnapshotUpdater::UpdateAudioEventSnapshot(audio_event_snapshot,
-                                                     track_ids);
+      EventSnapshotUpdater::UpdateAudioEventSnapshot(audio_event_snapshot);
       SendEventSnapshotToMailBox(display_snapshot, audio_event_snapshot);
     }
   }

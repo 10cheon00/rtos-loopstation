@@ -156,16 +156,15 @@ static bool FillDisplaySnapshotLedRenderPayload(
   return true;
 }
 
-void UpdateAudioEventSnapshot(RtosMessage_AudioEventSnapshot& snapshot,
-                              TrackStateMachine::TrackIdArray& track_ids) {
-  for (std::size_t i = 0; i < track_ids.size(); i++) {
-    ParameterModel::UnsignedRangeValue track_volume =
-        std::get<ParameterModel::UnsignedRangeValue>(
-            Store::SystemParameterStore::GetInstance()
-                .Get(track_volume_ids[i])
-                .GetValueVariant());  // 볼륨값은 상태 관리 태스크에서만
-                                      // 수정하므로 뮤텍스 없이 직접 수정
-    snapshot.rtos_parameter_track_volumes[i] = track_volume.current;
+void UpdateAudioEventSnapshot(RtosMessage_AudioEventSnapshot& snapshot) {
+  std::size_t i = 0;
+  for (TrackIndex track_index : TrackIndexArray) {
+    auto track_play_level = std::get<ParameterModel::UnsignedRangeValue>(
+        Store::TrackParameterStore::GetInstance()
+            .Get(track_index, Track::ParameterId::PLAY_LEVEL)
+            .GetValueVariant());
+    snapshot.rtos_parameter_track_volumes[i] = track_play_level.current;
+    i++;
   }
 }
 
