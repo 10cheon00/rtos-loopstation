@@ -31,6 +31,7 @@ class StateMachine {
       return;
     }
     current_state = Get(next_ui_state_id);
+    current_state.get().ResetPageIndex();
   }
 
   void UpdatePanel(Fx::Section section, Fx::Slot slot, Fx::Type type) {
