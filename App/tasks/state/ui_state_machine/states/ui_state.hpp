@@ -10,32 +10,19 @@
 #include "page.hpp"
 #include "page_group.hpp"
 #include "page_navigation_bitset.hpp"
+#include "panel_label_map.hpp"
 #include "ui_state_id.hpp"
 
 namespace UiStateMachine {
 
-using LabelCharArray = std::array<char, DISPLAY_PANEL_LABEL_CAPACITY>;
-
-constexpr LabelCharArray MakePanelLabel(const char* text) {
-  LabelCharArray label{};
-  if (text == nullptr) {
-    return label;
-  }
-
-  for (std::size_t i = 0; i + 1 < label.size() && text[i] != '\0'; ++i) {
-    label[i] = text[i];
-  }
-  return label;
-}
-
-struct Panel {
-  PageGroup* page_group{};
-  LabelCharArray label{};
-};
+struct Panel {};
 
 class State {
  public:
-  State(Id id, Panel panel) : id(id), page_index(0), panel(panel) {}
+  State(Id id, PageGroup* page_group)
+      : id(id), page_group(page_group), page_index(0) {
+    label = PanelLabelMap::Get(id);
+  }
 
   const Id GetId() { return this->id; }
 
@@ -70,91 +57,59 @@ class State {
     return bitset;
   }
 
-  std::size_t GetPageGroupCount() { return GetPanel().page_group->GetCount(); }
+  std::size_t GetPageGroupCount() { return page_group->GetCount(); }
+
+  void SetPanelLabel(const char* label) { this->label = label; }
+
+  void SetPageGroup(PageGroup& page_group) {
+    this->page_group = &page_group;
+  }
+
+  Page& GetCurrentPage() { return page_group->GetAt(page_index); }
+
+  const char* GetLabel() { return label; }
 
  private:
   const Id id;
+  PageGroup* page_group;
   std::size_t page_index;
-
- public:
-  virtual Panel& GetPanel() { return panel; }
-
-  void UpdatePanel(PageGroup& page_group, LabelCharArray label) {
-    Panel& panel = GetPanel();
-    if (panel.page_group == &page_group && panel.label == label) {
-      return;
-    }
-    panel = {
-        .page_group = &page_group,
-        .label = label,
-    };
-    ResetPageIndex();
-  }
-
-  Page& GetCurrentPage() { return GetPanel().page_group->GetAt(page_index); }
-
-  LabelCharArray& GetLabel() { return GetPanel().label; }
-
- private:
-  Panel panel;
+  const char* label;
 };
 
-class FixedPanelState : public State {
- public:
-  FixedPanelState(Id id, PageGroup& page_group, const char* label)
-      : State(id, Panel{&page_group, MakePanelLabel(label)}) {}
-
-  void UpdatePanel(PageGroup& page_group, LabelCharArray label) {
-    // NOP;
-  }
-};
-
-/**
- * 런타임에 속성이 변경될 수 있는 상태임을 의미함.
- */
-class DynamicPanelState : public State {
- public:
-  DynamicPanelState(Id id, PageGroup& page_group, const char* label)
-      : State(id, Panel{&page_group, MakePanelLabel(label)}) {}
-};
-
-class NoneState : public FixedPanelState {
+class NoneState : public State {
  public:
   NoneState(PageGroup& page_group)
-      : FixedPanelState(UiStateMachine::Id::NONE, page_group, "NONE") {}
+      : State(UiStateMachine::Id::NONE, &page_group) {}
 };
 
-class HomeState : public FixedPanelState {
+class HomeState : public State {
  public:
   HomeState(PageGroup& page_group)
-      : FixedPanelState(UiStateMachine::Id::HOME, page_group, "HOME") {}
+      : State(UiStateMachine::Id::HOME, &page_group) {}
 };
 
-class SettingState : public FixedPanelState {
+class SettingState : public State {
  public:
   SettingState(PageGroup& page_group)
-      : FixedPanelState(UiStateMachine::Id::SETTING, page_group, "SETTING") {}
+      : State(UiStateMachine::Id::SETTING, &page_group) {}
 };
 
-class SystemSettingState : public FixedPanelState {
+class SystemSettingState : public State {
  public:
   SystemSettingState(PageGroup& page_group)
-      : FixedPanelState(UiStateMachine::Id::SYSTEM_SETTING, page_group,
-                        "SYSTEM SETTING") {}
+      : State(UiStateMachine::Id::SYSTEM_SETTING, &page_group) {}
 };
 
-class FxEditState : public DynamicPanelState {
+class FxEditState : public State {
  public:
   FxEditState(PageGroup& page_group)
-      : DynamicPanelState(UiStateMachine::Id::FX_EDIT, page_group,
-                          "?Fx ? EDIT") {}
+      : State(UiStateMachine::Id::FX_EDIT, &page_group) {}
 };
 
-class TrackEditState : public DynamicPanelState {
+class TrackEditState : public State {
  public:
   TrackEditState(PageGroup& page_group)
-      : DynamicPanelState(UiStateMachine::Id::TRACK_EDIT, page_group,
-                          "TRACK ? EDIT") {}
+      : State(UiStateMachine::Id::TRACK_EDIT, &page_group) {}
 };
 
 }  // namespace UiStateMachine

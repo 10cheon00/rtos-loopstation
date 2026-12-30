@@ -1,6 +1,7 @@
 #include "event_snapshot_updater.hpp"
 
 #include <cstdbool>
+#include <cstdio>
 
 #include "audio_messages.h"
 #include "display_messages.h"
@@ -108,9 +109,8 @@ static bool FillPanelRenderPayload(RtosPayload_PanelRender& payload,
                                    const DisplaySnapshotParams& params) {
   payload.rtos_enum_value_ui_state =
       Utils::ToRtosEnumValue(params.ui_state.GetId());
-  for (std::size_t i = 0; i < DISPLAY_PANEL_LABEL_CAPACITY; i++) {
-    payload.label[i] = params.ui_state.GetLabel().at(i);
-  }
+  snprintf(payload.label, DISPLAY_PANEL_LABEL_CAPACITY, "%s",
+           params.ui_state.GetLabel());
   payload.rtos_enum_value_page_navigation_bitset =
       params.ui_state.GetPageNavigationBitset().ToRtosEnumValue();
 

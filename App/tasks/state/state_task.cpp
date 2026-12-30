@@ -20,6 +20,7 @@
 #include "mcp23017.hpp"
 #include "mutable_enum_map.hpp"
 #include "page_navigation_bitset.hpp"
+#include "panel_label_map.hpp"
 #include "parameter_enum_value.hpp"
 #include "parameter_updater.hpp"
 #include "queue.h"
@@ -55,6 +56,8 @@ static TaskStatus ParseStateEvent(RtosMessage_StateEvent& state_event,
 static void HandleStateEvent(StateEventVariant& state_event_variant);
 static void HandleButtonEvent(ButtonEvent& button_event);
 static bool IsButtonPressedEvent(ButtonEvent& button_event);
+static std::optional<TrackIndex> GetTrackIndexOrNulloptFromButtonEvent(
+    ButtonEvent& event);
 static void DispatchButtonEventToUiStateMachine(ButtonEvent& event);
 static void TryChangePageIndex(ButtonId id);
 static void TryTransitionUiStateMachine(ButtonId id);
@@ -78,6 +81,7 @@ static bool IsButtonHoldEventOrDoubleTapEvent(ButtonEvent& button_event);
 static void HandleEncoderRotationEvent(
     EncoderRotationEvent& encoder_rotation_event);
 static void UpdateFxEditPanel();
+static void UpdateTrackEditPanel();
 static void HandleAdcConversionEvent(AdcConversionEvent& adc_conversion_event);
 static void HandleLoopQuantizationEvent(
     LoopQuantizationEvent& loop_quantization_event);
@@ -210,6 +214,9 @@ static void HandleButtonEvent(ButtonEvent& event) {
             ParameterUpdater::GetFxSelectionOrNulloptFromButtonEvent(event)) {
       context.fx_selection = *fx_selection;
       ParameterUpdater::ToggleFxStateFromFxSelection(context.fx_selection);
+    } else if (auto selected_track_index =
+                   GetTrackIndexOrNulloptFromButtonEvent(event)) {
+      context.selected_track_index = *selected_track_index;
     } else {
       Page& current_page =
           context.ui_state_machine.GetCurrentState().GetCurrentPage();
@@ -234,12 +241,43 @@ static bool IsButtonPressedEvent(ButtonEvent& event) {
   return event.state == ButtonState::PRESSED;
 }
 
+static std::optional<TrackIndex> GetTrackIndexOrNulloptFromButtonEvent(
+    ButtonEvent& event) {
+  switch (event.id) {
+    case ButtonId::TRACK_1_EDIT:
+    case ButtonId::TRACK_1_PLAY_RECORD:
+    case ButtonId::TRACK_1_STOP:
+      return std::optional<TrackIndex>(TrackIndex::ONE);
+    case ButtonId::TRACK_2_EDIT:
+    case ButtonId::TRACK_2_PLAY_RECORD:
+    case ButtonId::TRACK_2_STOP:
+      return std::optional<TrackIndex>(TrackIndex::TWO);
+    case ButtonId::TRACK_3_EDIT:
+    case ButtonId::TRACK_3_PLAY_RECORD:
+    case ButtonId::TRACK_3_STOP:
+      return std::optional<TrackIndex>(TrackIndex::THREE);
+    case ButtonId::TRACK_4_EDIT:
+    case ButtonId::TRACK_4_PLAY_RECORD:
+    case ButtonId::TRACK_4_STOP:
+      return std::optional<TrackIndex>(TrackIndex::FOUR);
+    case ButtonId::TRACK_5_EDIT:
+    case ButtonId::TRACK_5_PLAY_RECORD:
+    case ButtonId::TRACK_5_STOP:
+      return std::optional<TrackIndex>(TrackIndex::FIVE);
+    default:
+      return std::nullopt;
+  }
+}
+
 static void DispatchButtonEventToUiStateMachine(ButtonEvent& event) {
   TryChangePageIndex(event.id);
   TryTransitionUiStateMachine(event.id);
-  if (context.ui_state_machine.GetCurrentState().GetId() ==
-      UiStateMachine::Id::FX_EDIT) {
+  UiStateMachine::Id ui_state_id =
+      context.ui_state_machine.GetCurrentState().GetId();
+  if (ui_state_id == UiStateMachine::Id::FX_EDIT) {
     UpdateFxEditPanel();
+  } else if (ui_state_id == UiStateMachine::Id::TRACK_EDIT) {
+    UpdateTrackEditPanel();
   }
 }
 
@@ -538,20 +576,29 @@ static void HandleEncoderRotationEvent(EncoderRotationEvent& event) {
 }
 
 static void UpdateFxEditPanel() {
+  Fx::Type selected_fx;
+
   Store::FxParameterStore::GetInstance().WithParameterLocked(
       context.fx_selection.section, context.fx_selection.slot,
-      Fx::ParameterId::FX_SYSTEM_SELECTED_FX, [](auto& fx_parameter) {
-        Fx::Type selected_fx = std::get<ParameterModel::FxSelectedFxEnumValue>(
-                                   fx_parameter.GetValueVariant())
-                                   .value;
-
-        // 현재 fx_selection에 따라 페이지 그룹, 라벨을 업데이트함
-        // 업데이트된 페이지 그룹과 라벨은 스냅샷에 복사되어 디스플레이 태스크에
-        // 전달됨
-        context.ui_state_machine.UpdatePanel(context.fx_selection.section,
-                                             context.fx_selection.slot,
-                                             selected_fx);
+      Fx::ParameterId::FX_SYSTEM_SELECTED_FX,
+      [&selected_fx = selected_fx](auto& fx_parameter) {
+        selected_fx = std::get<ParameterModel::FxSelectedFxEnumValue>(
+                          fx_parameter.GetValueVariant())
+                          .value;
       });
+  PageGroup& page_group = FxPageGroupMap::Get(selected_fx);
+  const char* label = PanelLabelMap::Get(context.fx_selection.section,
+                                         context.fx_selection.slot);
+  UiStateMachine::State& current_state =
+      context.ui_state_machine.GetCurrentState();
+  current_state.SetPageGroup(page_group);
+  current_state.SetPanelLabel(label);
+}
+
+static void UpdateTrackEditPanel() {
+  // 마지막으로 건드린 트랙의 설정 패널에 대한 정보 띄우기
+  const char* label = PanelLabelMap::Get(context.selected_track_index);
+  context.ui_state_machine.GetCurrentState().SetPanelLabel(label);
 }
 
 static void HandleAdcConversionEvent(AdcConversionEvent& event) {

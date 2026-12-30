@@ -3,10 +3,11 @@
 
 #include <functional>
 
+#include "fx_page_group_map.hpp"
+#include "track_index.hpp"
 #include "ui_state.hpp"
 #include "ui_state_machine_context.hpp"
 #include "ui_state_map.hpp"
-#include "fx_page_group_map.hpp"
 
 namespace UiStateMachine {
 
@@ -32,29 +33,6 @@ class StateMachine {
     }
     current_state = Get(next_ui_state_id);
     current_state.get().ResetPageIndex();
-  }
-
-  void UpdatePanel(Fx::Section section, Fx::Slot slot, Fx::Type type) {
-    std::array<char, 16> label{};
-    PageGroup& page_group = FxPageGroupMap::Get(type);
-
-    const char* str = "?FX ? EDIT";
-    for (std::size_t i = 0; str[i]; i++) {
-      label[i] = str[i];
-    }
-    if (section == Fx::Section::IFX) {
-      label[0] = 'I';
-    } else {
-      label[0] = 'T';
-    }
-    if (slot == Fx::Slot::A) {
-      label[4] = 'A';
-    } else if (slot == Fx::Slot::B) {
-      label[4] = 'B';
-    } else if (slot == Fx::Slot::C) {
-      label[4] = 'C';
-    }
-    current_state.get().UpdatePanel(page_group, label);
   }
 
  private:
