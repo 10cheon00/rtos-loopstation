@@ -10,6 +10,7 @@
 #include "parameter_value.hpp"
 #include "rtos_enum_value.h"
 #include "system_parameter_store.hpp"
+#include "track_parameter_store.hpp"
 #include "utils.hpp"
 
 namespace EventSnapshotUpdater {
@@ -17,6 +18,7 @@ namespace EventSnapshotUpdater {
 struct ParameterPayloadUpdater {
   RtosParameterCopy& rtos_parameter_copy;
   ParameterUpdater::FxSelection fx_selection;
+  TrackIndex selected_track_index;
 
   void operator()(SystemParameterRef& ref) {
     Store::SystemParameterStore::GetInstance().WithParameterLocked(
@@ -34,8 +36,11 @@ struct ParameterPayloadUpdater {
   }
 
   void operator()(TrackParameterRef& ref) {
-    // TODO:
-    //
+    Store::TrackParameterStore::GetInstance().WithParameterLocked(
+        selected_track_index, ref.id,
+        [&rtos_parameter_copy = rtos_parameter_copy](auto& track_parameter) {
+          track_parameter.ToRtosParameterCopy(rtos_parameter_copy);
+        });
   }
 
   void operator()(std::monostate& monostate) {
@@ -46,6 +51,7 @@ struct ParameterPayloadUpdater {
 struct PageSlotPayloadUpdater {
   RtosPayload_PageSlotRender& page_slot_payload;
   ParameterUpdater::FxSelection fx_selection;
+  TrackIndex selected_track_index;
 
   void operator()(MenuSlot& slot) {
     page_slot_payload.rtos_enum_value_page_slot_type =
@@ -66,7 +72,8 @@ struct PageSlotPayloadUpdater {
 
     std::visit(
         ParameterPayloadUpdater{
-            page_slot_payload.data.parameter.rtos_parameter_copy, fx_selection},
+            page_slot_payload.data.parameter.rtos_parameter_copy, fx_selection,
+            selected_track_index},
         slot.GetParameterRef());
   }
 
@@ -118,7 +125,7 @@ static bool FillPanelRenderPayload(RtosPayload_PanelRender& payload,
     std::visit(
         PageSlotPayloadUpdater{
             payload.page_slots[static_cast<std::size_t>(slot_index)],
-            params.fx_selection},
+            params.fx_selection, params.selected_track_index},
         params.ui_state.GetCurrentPage().GetAt(slot_index));
   }
   return true;

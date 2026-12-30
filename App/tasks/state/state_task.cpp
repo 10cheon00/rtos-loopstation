@@ -149,7 +149,8 @@ void Run(void) {
           display_snapshot,
           {.ui_state = context.ui_state_machine.GetCurrentState(),
            .fx_selection = context.fx_selection,
-           track_ids});
+           .track_ids = track_ids,
+           .selected_track_index = context.selected_track_index});
       EventSnapshotUpdater::UpdateAudioEventSnapshot(audio_event_snapshot,
                                                      track_ids);
       SendEventSnapshotToMailBox(display_snapshot, audio_event_snapshot);
