@@ -220,7 +220,9 @@ static void HandleButtonEvent(ButtonEvent& event) {
     } else {
       Page& current_page =
           context.ui_state_machine.GetCurrentState().GetCurrentPage();
-      ParameterUpdater::Update(context.fx_selection, current_page, event);
+      ParameterUpdater::Update(context.fx_selection,
+                               context.selected_track_index, current_page,
+                               event);
     }
 
     DispatchButtonEventToUiStateMachine(event);
@@ -568,10 +570,14 @@ static bool IsButtonHoldEventOrDoubleTapEvent(ButtonEvent& event) {
 static void HandleEncoderRotationEvent(EncoderRotationEvent& event) {
   Page& current_page =
       context.ui_state_machine.GetCurrentState().GetCurrentPage();
-  ParameterUpdater::Update(context.fx_selection, current_page, event);
+  ParameterUpdater::Update(context.fx_selection, context.selected_track_index,
+                           current_page, event);
   if (context.ui_state_machine.GetCurrentState().GetId() ==
       UiStateMachine::Id::FX_EDIT) {
     UpdateFxEditPanel();
+  } else if (context.ui_state_machine.GetCurrentState().GetId() ==
+             UiStateMachine::Id::TRACK_EDIT) {
+    UpdateTrackEditPanel();
   }
 }
 

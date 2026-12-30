@@ -14,7 +14,34 @@
 namespace ParameterUpdater {
 
 template <typename Handler>
+struct ParameterRefUpdater {
+  FxSelection& fx_selection;
+  TrackIndex track_index;
+  Handler& handler;
+
+  void operator()(const SystemParameterRef& ref) {
+    Store::SystemParameterStore::GetInstance().WithParameterLocked(ref.id,
+                                                                   handler);
+  }
+
+  void operator()(const FxParameterRef& ref) {
+    Store::FxParameterStore::GetInstance().WithParameterLocked(
+        fx_selection.section, fx_selection.slot, ref.id, handler);
+  }
+
+  void operator()(const TrackParameterRef& ref) {
+    Store::TrackParameterStore::GetInstance().WithParameterLocked(
+        track_index, ref.id, handler);
+  }
+
+  void operator()(const std::monostate&) {
+    // NOP;
+  }
+};
+
+template <typename Handler>
 static void ModifyParameterInPageWithId(FxSelection& fx_selection,
+                                        TrackIndex track_index,
                                         Page& current_page, SlotIndex index,
                                         Handler handler);
 
@@ -89,23 +116,25 @@ void Update(AdcConversionEvent& event) {
   }
 }
 
-void Update(FxSelection& fx_selection, Page& current_page,
+void Update(FxSelection& fx_selection, TrackIndex track_index, Page& current_page,
             EncoderRotationEvent& event) {
   ModifyParameterInPageWithId(
-      fx_selection, current_page, Utils::ToSlotIndex(event.id),
+      fx_selection, track_index, current_page, Utils::ToSlotIndex(event.id),
       [&event = event](auto& parameter) { parameter.Add(event.delta); });
 }
 
-void Update(FxSelection& fx_selection, Page& current_page, ButtonEvent& event) {
+void Update(FxSelection& fx_selection, TrackIndex track_index, Page& current_page,
+            ButtonEvent& event) {
   // 엔코더 버튼인 경우에 파라미터를 수정... ToSlotIndex에서 엔코더 버튼인지
   // 판단하므로 추가 코드 없음
-  ModifyParameterInPageWithId(fx_selection, current_page,
+  ModifyParameterInPageWithId(fx_selection, track_index, current_page,
                               Utils::ToSlotIndex(event.id),
                               [](auto& parameter) { parameter.Toggle(); });
 }
 
 template <typename Handler>
 static void ModifyParameterInPageWithId(FxSelection& fx_selection,
+                                        TrackIndex track_index,
                                         Page& current_page, SlotIndex index,
                                         Handler handler) {
   PageSlotVariant& page_slot_variant = current_page.GetAt(index);
@@ -113,21 +142,7 @@ static void ModifyParameterInPageWithId(FxSelection& fx_selection,
     const ParameterRef parameter_ref = parameter_slot->GetParameterRef();
 
     std::visit(
-        [&section = fx_selection.section, &slot = fx_selection.slot,
-         &handler = handler](auto& parameter_ref) {
-          using Ref = std::decay_t<decltype(parameter_ref)>;
-          if constexpr (std::is_same_v<Ref, SystemParameterRef>) {
-            ParameterModel::Id id = parameter_ref.id;
-            Store::SystemParameterStore::GetInstance().WithParameterLocked(
-                id, handler);
-
-          } else if constexpr (std::is_same_v<Ref, FxParameterRef>) {
-            Fx::ParameterId id = parameter_ref.id;
-
-            Store::FxParameterStore::GetInstance().WithParameterLocked(
-                section, slot, id, handler);
-          }
-        },
+        ParameterRefUpdater<Handler>{fx_selection, track_index, handler},
         parameter_ref);
   }
 }
