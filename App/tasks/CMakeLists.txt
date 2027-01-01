@@ -1,0 +1,6 @@
+add_subdirectory(adc_input)
+add_subdirectory(audio)
+add_subdirectory(display)
+add_subdirectory(input)
+add_subdirectory(state)
+add_subdirectory(system)
