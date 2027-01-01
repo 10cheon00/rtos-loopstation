@@ -1,6 +1,7 @@
 #include "event_snapshot_updater.hpp"
 
 #include <cstdbool>
+#include <cstdio>
 
 #include "audio_messages.h"
 #include "display_messages.h"
@@ -9,6 +10,7 @@
 #include "parameter_value.hpp"
 #include "rtos_enum_value.h"
 #include "system_parameter_store.hpp"
+#include "track_parameter_store.hpp"
 #include "utils.hpp"
 
 namespace EventSnapshotUpdater {
@@ -16,32 +18,52 @@ namespace EventSnapshotUpdater {
 struct ParameterPayloadUpdater {
   RtosParameterCopy& rtos_parameter_copy;
   ParameterUpdater::FxSelection fx_selection;
+  TrackIndex selected_track_index;
 
-  void operator()(SystemParameterRef& ref) {
+  bool operator()(SystemParameterRef& ref) {
+    bool copied = false;
     Store::SystemParameterStore::GetInstance().WithParameterLocked(
-        ref.id, [&rtos_parameter_copy = rtos_parameter_copy](auto& parameter) {
+        ref.id, [this, &copied](auto& parameter) {
           parameter.ToRtosParameterCopy(rtos_parameter_copy);
+          copied = true;
         });
+    return copied;
   }
 
-  void operator()(FxParameterRef& ref) {
+  bool operator()(FxParameterRef& ref) {
+    bool copied = false;
     Store::FxParameterStore::GetInstance().WithParameterLocked(
         fx_selection.section, fx_selection.slot, ref.id,
-        [&rtos_parameter_copy = rtos_parameter_copy](auto& fx_parameter) {
+        [this, &copied](auto& fx_parameter) {
           fx_parameter.ToRtosParameterCopy(rtos_parameter_copy);
+          copied = true;
         });
+    return copied;
   }
 
-  void operator()(std::monostate& monostate) {
-    // NOP;
+  bool operator()(TrackParameterRef& ref) {
+    bool copied = false;
+    Store::TrackParameterStore::GetInstance().WithParameterLocked(
+        selected_track_index, ref.id, [this, &copied](auto& track_parameter) {
+          track_parameter.ToRtosParameterCopy(rtos_parameter_copy);
+          copied = true;
+        });
+    return copied;
+  }
+
+  bool operator()(std::monostate&) {
+    rtos_parameter_copy.rtos_enum_value_parameter_type =
+        Utils::ToRtosEnumValue(ParameterType::NONE);
+    return true;
   }
 };
 
 struct PageSlotPayloadUpdater {
   RtosPayload_PageSlotRender& page_slot_payload;
   ParameterUpdater::FxSelection fx_selection;
+  TrackIndex selected_track_index;
 
-  void operator()(MenuSlot& slot) {
+  bool operator()(MenuSlot& slot) {
     page_slot_payload.rtos_enum_value_page_slot_type =
         Utils::ToRtosEnumValue(PageSlotType::MENU);
 
@@ -50,24 +72,26 @@ struct PageSlotPayloadUpdater {
             Utils::ToRtosEnumValue(slot.GetIconEncoding()),
         .label = slot.GetLabel(),
     };
+    return true;
   }
 
-  void operator()(ParameterSlot& slot) {
+  bool operator()(ParameterSlot& slot) {
     page_slot_payload.rtos_enum_value_page_slot_type =
         Utils::ToRtosEnumValue(PageSlotType::PARAMETER);
 
     page_slot_payload.data.parameter.label = slot.GetLabel();
 
-    std::visit(
+    return std::visit(
         ParameterPayloadUpdater{
-            page_slot_payload.data.parameter.rtos_parameter_copy, fx_selection},
+            page_slot_payload.data.parameter.rtos_parameter_copy, fx_selection,
+            selected_track_index},
         slot.GetParameterRef());
   }
 
-  void operator()(PageSlot& slot) {
+  bool operator()(PageSlot&) {
     page_slot_payload.rtos_enum_value_page_slot_type =
         Utils::ToRtosEnumValue(PageSlotType::NONE);
-    // NOP;
+    return true;
   }
 };
 
@@ -83,8 +107,6 @@ static bool FillDisplaySnapshotLedRenderPayload(
     RtosPayload_LedRender& led,
     const TrackStateMachine::TrackIdArray& track_ids);
 
-// TODO:
-// 디스플레이 스냅샷 생성 코드의 의존성을 낮추기
 void UpdateDisplaySnapshot(RtosMessage_DisplaySnapshot& last_snapshot,
                            const DisplaySnapshotParams params) {
   RtosMessage_DisplaySnapshot snapshot = {};
@@ -103,18 +125,18 @@ static bool FillPanelRenderPayload(RtosPayload_PanelRender& payload,
                                    const DisplaySnapshotParams& params) {
   payload.rtos_enum_value_ui_state =
       Utils::ToRtosEnumValue(params.ui_state.GetId());
-  for (std::size_t i = 0; i < DISPLAY_PANEL_LABEL_CAPACITY; i++) {
-    payload.label[i] = params.ui_state.GetLabel().at(i);
-  }
+  snprintf(payload.label, DISPLAY_PANEL_LABEL_CAPACITY, "%s",
+           params.ui_state.GetLabel());
   payload.rtos_enum_value_page_navigation_bitset =
       params.ui_state.GetPageNavigationBitset().ToRtosEnumValue();
-
   for (SlotIndex slot_index : SlotIndexArray) {
-    std::visit(
-        PageSlotPayloadUpdater{
-            payload.page_slots[static_cast<std::size_t>(slot_index)],
-            params.fx_selection},
-        params.ui_state.GetCurrentPage().GetAt(slot_index));
+    if (!std::visit(
+            PageSlotPayloadUpdater{
+                payload.page_slots[static_cast<std::size_t>(slot_index)],
+                params.fx_selection, params.selected_track_index},
+            params.ui_state.GetCurrentPage().GetAt(slot_index))) {
+      return false;
+    }
   }
   return true;
 }
@@ -122,8 +144,10 @@ static bool FillPanelRenderPayload(RtosPayload_PanelRender& payload,
 static bool FillDisplaySnapshotLedRenderPayload(
     RtosPayload_LedRender& led,
     const TrackStateMachine::TrackIdArray& track_ids) {
-  bool success = Store::FxParameterStore::GetInstance().GetFxStates(
-      led.ifx_states, led.tfx_states);
+  if (!Store::FxParameterStore::GetInstance().GetFxStates(led.ifx_states,
+                                                          led.tfx_states)) {
+    return false;
+  }
 
   for (std::size_t i = 0; i < track_ids.size(); i++) {
     led.rtos_enum_value_track_states[i] = Utils::ToRtosEnumValue(track_ids[i]);
@@ -132,16 +156,15 @@ static bool FillDisplaySnapshotLedRenderPayload(
   return true;
 }
 
-void UpdateAudioEventSnapshot(RtosMessage_AudioEventSnapshot& snapshot,
-                              TrackStateMachine::TrackIdArray& track_ids) {
-  for (std::size_t i = 0; i < track_ids.size(); i++) {
-    ParameterModel::UnsignedRangeValue track_volume =
-        std::get<ParameterModel::UnsignedRangeValue>(
-            Store::SystemParameterStore::GetInstance()
-                .Get(track_volume_ids[i])
-                .GetValueVariant());  // 볼륨값은 상태 관리 태스크에서만
-                                      // 수정하므로 뮤텍스 없이 직접 수정
-    snapshot.rtos_parameter_track_volumes[i] = track_volume.current;
+void UpdateAudioEventSnapshot(RtosMessage_AudioEventSnapshot& snapshot) {
+  std::size_t i = 0;
+  for (TrackIndex track_index : TrackIndexArray) {
+    auto track_play_level = std::get<ParameterModel::UnsignedRangeValue>(
+        Store::TrackParameterStore::GetInstance()
+            .Get(track_index, Track::ParameterId::PLAY_LEVEL)
+            .GetValueVariant());
+    snapshot.rtos_parameter_track_volumes[i] = track_play_level.current;
+    i++;
   }
 }
 

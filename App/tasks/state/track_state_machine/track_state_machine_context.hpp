@@ -2,7 +2,6 @@
 #define TRACK_STATE_MACHINE_CONTEXT_HPP
 
 #include "cmsis_os2.h"
-#include "track_setting.hpp"
 #include "track_state_action_id.hpp"
 #include "track_state_transition_condition.hpp"
 
@@ -14,7 +13,6 @@ struct TransitionReservation {
 };
 
 struct Context {
-  TrackSetting track_setting;
   TransitionReservation transition_reservation;
 };
 

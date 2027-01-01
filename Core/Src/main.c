@@ -172,6 +172,11 @@ osMutexId_t fx_parameter_mutexHandle;
 const osMutexAttr_t fx_parameter_mutex_attributes = {
   .name = "fx_parameter_mutex"
 };
+/* Definitions for track_parameter_mutex */
+osMutexId_t track_parameter_mutexHandle;
+const osMutexAttr_t track_parameter_mutex_attributes = {
+  .name = "track_parameter_mutex"
+};
 /* Definitions for system_init_event */
 osEventFlagsId_t system_init_eventHandle;
 const osEventFlagsAttr_t system_init_event_attributes = {
@@ -352,6 +357,9 @@ int main(void)
   /* creation of fx_parameter_mutex */
   fx_parameter_mutexHandle = osMutexNew(&fx_parameter_mutex_attributes);
 
+  /* creation of track_parameter_mutex */
+  track_parameter_mutexHandle = osMutexNew(&track_parameter_mutex_attributes);
+
   /* USER CODE BEGIN RTOS_MUTEX */
   /* add mutexes, ... */
   /* USER CODE END RTOS_MUTEX */
@@ -413,6 +421,7 @@ int main(void)
 
   system_init_params.store_init_params.system_parameter_mutex = system_parameter_mutexHandle;
   system_init_params.store_init_params.fx_parameter_mutex = fx_parameter_mutexHandle;
+  system_init_params.store_init_params.track_parameter_mutex = track_parameter_mutexHandle;
   system_init_params.gmg12864_init_params.hspi = &hspi2;
   system_init_params.gmg12864_init_params.CS_Port = GMG12864_CS_GPIO_Port;
   system_init_params.gmg12864_init_params.CS_Pin = GMG12864_CS_Pin;

@@ -72,6 +72,7 @@ target_sources(loopstation_app PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/ui_state_machine/configs/ui_transition_map.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/ui_state_machine/page/page.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/ui_state_machine/configs/ui_state_map.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/ui_state_machine/configs/panel_label_map.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/ui_state_machine/configs/fx_page_group_map.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/ui_state_machine/configs/ui_state_navigation_tree.cpp
 
@@ -85,6 +86,7 @@ target_sources(loopstation_app PRIVATE
 
     ${CMAKE_CURRENT_SOURCE_DIR}/stores/system_parameter_store.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stores/fx_parameter_store.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/stores/track_parameter_store.cpp
 
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/gmg12864/gmg12864_lcd.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/drivers/mcp23017/mcp23017.cpp
@@ -122,11 +124,11 @@ target_include_directories(loopstation_app PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/ui_state_machine/states
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/track_state_machine
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/track_state_machine/configs
-    ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/track_state_machine/setting
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/state/track_state_machine/states
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/system
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/audio
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/audio/fx
+    ${CMAKE_CURRENT_SOURCE_DIR}/tasks/audio/track
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/audio/dsp
     ${CMAKE_CURRENT_SOURCE_DIR}/tasks/audio/dsp/fx
     ${CMAKE_CURRENT_SOURCE_DIR}/stores

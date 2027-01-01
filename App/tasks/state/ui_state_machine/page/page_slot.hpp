@@ -9,6 +9,7 @@
 #include "parameter_id.hpp"
 #include "parameter_value.hpp"
 #include "ui_state_id.hpp"
+#include "track_parameter_id.hpp"
 
 class PageSlot {
  public:
@@ -43,8 +44,12 @@ struct FxParameterRef {
   Fx::ParameterId id;
 };
 
+struct TrackParameterRef {
+  Track::ParameterId id;
+};
+
 using ParameterRef =
-    std::variant<std::monostate, SystemParameterRef, FxParameterRef>;
+    std::variant<std::monostate, SystemParameterRef, FxParameterRef, TrackParameterRef>;
 
 class ParameterSlot : public PageSlot {
  public:

@@ -9,11 +9,39 @@
 #include "parameter_id.hpp"
 #include "slot_index.hpp"
 #include "system_parameter_store.hpp"
+#include "track_parameter_store.hpp"
 
 namespace ParameterUpdater {
 
 template <typename Handler>
+struct ParameterRefUpdater {
+  FxSelection& fx_selection;
+  TrackIndex track_index;
+  Handler& handler;
+
+  void operator()(const SystemParameterRef& ref) {
+    Store::SystemParameterStore::GetInstance().WithParameterLocked(ref.id,
+                                                                   handler);
+  }
+
+  void operator()(const FxParameterRef& ref) {
+    Store::FxParameterStore::GetInstance().WithParameterLocked(
+        fx_selection.section, fx_selection.slot, ref.id, handler);
+  }
+
+  void operator()(const TrackParameterRef& ref) {
+    Store::TrackParameterStore::GetInstance().WithParameterLocked(
+        track_index, ref.id, handler);
+  }
+
+  void operator()(const std::monostate&) {
+    // NOP;
+  }
+};
+
+template <typename Handler>
 static void ModifyParameterInPageWithId(FxSelection& fx_selection,
+                                        TrackIndex track_index,
                                         Page& current_page, SlotIndex index,
                                         Handler handler);
 
@@ -43,35 +71,70 @@ std::optional<FxSelection> GetFxSelectionOrNulloptFromButtonEvent(
  * 저장된 값을 FX 파라미터에 적용한다.
  */
 void Update(AdcConversionEvent& event) {
-  Store::SystemParameterStore::GetInstance().WithParameterLocked(
-      KnobToParameterMap::Get(event.id),
-      [adc_value = event.adc_value](ParameterModel::Parameter& parameter) {
-        auto& knob_value =
-            parameter.GetValue<ParameterModel::UnsignedRangeValue>();
-        parameter.Set(Utils::MapRangeLinear(
-            adc_value, std::numeric_limits<std::uint16_t>::min(),
-            std::numeric_limits<std::uint16_t>::max(), knob_value.min,
-            knob_value.max));
-      });
+  constexpr const EnumMap<KnobId, TrackIndex> KNOB_TO_TRACK_INDEX_MAP = {
+      {KnobId::TRACK_1_VOLUME_FADER, TrackIndex::ONE},
+      {KnobId::TRACK_2_VOLUME_FADER, TrackIndex::TWO},
+      {KnobId::TRACK_3_VOLUME_FADER, TrackIndex::THREE},
+      {KnobId::TRACK_4_VOLUME_FADER, TrackIndex::FOUR},
+      {KnobId::TRACK_5_VOLUME_FADER, TrackIndex::FIVE},
+  };
+
+  switch (event.id) {
+    case KnobId::IFX:
+    case KnobId::TFX:
+      // TODO:
+      // Fx에 관련된 노브인데 시스템 파라미터 저장소에 업데이트중임...
+      Store::SystemParameterStore::GetInstance().WithParameterLocked(
+          KnobToParameterMap::Get(event.id),
+          [adc_value = event.adc_value](ParameterModel::Parameter& parameter) {
+            auto& knob_value =
+                parameter.GetValue<ParameterModel::UnsignedRangeValue>();
+            parameter.Set(Utils::MapRangeLinear(
+                adc_value, std::numeric_limits<std::uint16_t>::min(),
+                std::numeric_limits<std::uint16_t>::max(), knob_value.min,
+                knob_value.max));
+          });
+      break;
+    case KnobId::TRACK_1_VOLUME_FADER:
+    case KnobId::TRACK_2_VOLUME_FADER:
+    case KnobId::TRACK_3_VOLUME_FADER:
+    case KnobId::TRACK_4_VOLUME_FADER:
+    case KnobId::TRACK_5_VOLUME_FADER:
+      Store::TrackParameterStore::GetInstance().WithParameterLocked(
+          KNOB_TO_TRACK_INDEX_MAP[event.id], Track::ParameterId::PLAY_LEVEL,
+          [adc_value = event.adc_value](ParameterModel::Parameter& parameter) {
+            auto& knob_value =
+                parameter.GetValue<ParameterModel::UnsignedRangeValue>();
+            parameter.Set(Utils::MapRangeLinear(
+                adc_value, std::numeric_limits<std::uint16_t>::min(),
+                std::numeric_limits<std::uint16_t>::max(), knob_value.min,
+                knob_value.max));
+          });
+      break;
+    default:
+      break;
+  }
 }
 
-void Update(FxSelection& fx_selection, Page& current_page,
+void Update(FxSelection& fx_selection, TrackIndex track_index, Page& current_page,
             EncoderRotationEvent& event) {
   ModifyParameterInPageWithId(
-      fx_selection, current_page, Utils::ToSlotIndex(event.id),
+      fx_selection, track_index, current_page, Utils::ToSlotIndex(event.id),
       [&event = event](auto& parameter) { parameter.Add(event.delta); });
 }
 
-void Update(FxSelection& fx_selection, Page& current_page, ButtonEvent& event) {
+void Update(FxSelection& fx_selection, TrackIndex track_index, Page& current_page,
+            ButtonEvent& event) {
   // 엔코더 버튼인 경우에 파라미터를 수정... ToSlotIndex에서 엔코더 버튼인지
   // 판단하므로 추가 코드 없음
-  ModifyParameterInPageWithId(fx_selection, current_page,
+  ModifyParameterInPageWithId(fx_selection, track_index, current_page,
                               Utils::ToSlotIndex(event.id),
                               [](auto& parameter) { parameter.Toggle(); });
 }
 
 template <typename Handler>
 static void ModifyParameterInPageWithId(FxSelection& fx_selection,
+                                        TrackIndex track_index,
                                         Page& current_page, SlotIndex index,
                                         Handler handler) {
   PageSlotVariant& page_slot_variant = current_page.GetAt(index);
@@ -79,21 +142,7 @@ static void ModifyParameterInPageWithId(FxSelection& fx_selection,
     const ParameterRef parameter_ref = parameter_slot->GetParameterRef();
 
     std::visit(
-        [&section = fx_selection.section, &slot = fx_selection.slot,
-         &handler = handler](auto& parameter_ref) {
-          using Ref = std::decay_t<decltype(parameter_ref)>;
-          if constexpr (std::is_same_v<Ref, SystemParameterRef>) {
-            ParameterModel::Id id = parameter_ref.id;
-            Store::SystemParameterStore::GetInstance().WithParameterLocked(
-                id, handler);
-
-          } else if constexpr (std::is_same_v<Ref, FxParameterRef>) {
-            Fx::ParameterId id = parameter_ref.id;
-
-            Store::FxParameterStore::GetInstance().WithParameterLocked(
-                section, slot, id, handler);
-          }
-        },
+        ParameterRefUpdater<Handler>{fx_selection, track_index, handler},
         parameter_ref);
   }
 }

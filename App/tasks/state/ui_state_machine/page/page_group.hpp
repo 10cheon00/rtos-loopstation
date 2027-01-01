@@ -7,6 +7,7 @@
 #include "page.hpp"
 #include "page_slot.hpp"
 #include "parameter_id.hpp"
+#include "track_parameter_id.hpp"
 #include "ui_state_id.hpp"
 
 class PageGroup {
@@ -85,26 +86,25 @@ class SystemSettingPageGroup : public FixedPageGroup<1> {
 class FxTypePageGroup : public FixedPageGroup<1> {
  public:
   FxTypePageGroup()
-      : FixedPageGroup<1>(Page{
-            ParameterSlot{ParameterRef{FxParameterRef{
-                              Fx::ParameterId::FX_SYSTEM_SELECTED_FX}},
-                          "TYPE"},
-            PageSlot{}, PageSlot{}, PageSlot{}}) {}
+      : FixedPageGroup<1>(
+            Page{ParameterSlot{ParameterRef{FxParameterRef{
+                                   Fx::ParameterId::FX_SYSTEM_SELECTED_FX}},
+                               "TYPE"},
+                 PageSlot{}, PageSlot{}, PageSlot{}}) {}
 };
 
 class NoneEditPageGroup : public FixedPageGroup<1> {
  public:
   NoneEditPageGroup()
-      : FixedPageGroup<1>(
-            Page{
-                 ParameterSlot{ParameterRef{FxParameterRef{
-                                  Fx::ParameterId::FX_SYSTEM_SELECTED_FX,
-                              }},
-                              "TYPE"},
-                PageSlot{},
-                PageSlot{},
-                PageSlot{},
-            }) {}
+      : FixedPageGroup<1>(Page{
+            ParameterSlot{ParameterRef{FxParameterRef{
+                              Fx::ParameterId::FX_SYSTEM_SELECTED_FX,
+                          }},
+                          "TYPE"},
+            PageSlot{},
+            PageSlot{},
+            PageSlot{},
+        }) {}
 };
 
 class LpfEditPageGroup : public FixedPageGroup<2> {
@@ -137,6 +137,69 @@ class LpfEditPageGroup : public FixedPageGroup<2> {
                 PageSlot{},
                 PageSlot{},
                 PageSlot{},
+            }) {}
+};
+
+/**
+ * TODO:
+ * 보여줄 트랙 정보
+ * - 리버스
+ * - 볼륨
+ * - Pan
+ * - 원샷모드
+ * - Ifx, Tfx 적용
+ * - 플레이모드(싱글, 멀티)
+ * - 시작모드(즉시, 페이드인)
+ * - 종료모드(즉시, 페이드아웃)
+ * - measure
+ * - 루프 싱크
+ * - 템포 싱크
+ */
+class TrackEditPageGroup : public FixedPageGroup<3> {
+ public:
+  TrackEditPageGroup()
+      : FixedPageGroup<3>(
+            Page{
+                ParameterSlot{ParameterRef{TrackParameterRef{
+                                  Track::ParameterId::REVERSE}},
+                              "REVERSE"},
+                ParameterSlot{ParameterRef{TrackParameterRef{
+                                  Track::ParameterId::PLAY_LEVEL}},
+                              "PLAY\nLEVEL"},
+                ParameterSlot{
+                    ParameterRef{TrackParameterRef{Track::ParameterId::PAN}},
+                    "PAN"},
+                ParameterSlot{ParameterRef{TrackParameterRef{
+                                  Track::ParameterId::ONE_SHOT}},
+                              "ONE SHOT"},
+            },
+            Page{
+                ParameterSlot{ParameterRef{TrackParameterRef{
+                                  Track::ParameterId::APPLY_TFX}},
+                              "TFX ON"},
+                ParameterSlot{ParameterRef{TrackParameterRef{
+                                  Track::ParameterId::PLAY_MODE}},
+                              "PLAY\nMODE"},
+                ParameterSlot{ParameterRef{TrackParameterRef{
+                                  Track::ParameterId::START_MODE}},
+                              "START\nMODE"},
+                ParameterSlot{ParameterRef{TrackParameterRef{
+                                  Track::ParameterId::STOP_MODE}},
+                              "STOP\nMODE"},
+            },
+            Page{
+                ParameterSlot{ParameterRef{TrackParameterRef{
+                                  Track::ParameterId::MEASURE}},
+                              "MEASURE"},
+                ParameterSlot{ParameterRef{TrackParameterRef{
+                                  Track::ParameterId::LOOP_SYNC}},
+                              "LOOP\nSYNC"},
+                ParameterSlot{ParameterRef{TrackParameterRef{
+                                  Track::ParameterId::TEMPO_SYNC}},
+                              "TEMPO\nSYNC"},
+                ParameterSlot{
+                    ParameterRef{TrackParameterRef{Track::ParameterId::NONE}},
+                    "NONE"},
             }) {}
 };
 
