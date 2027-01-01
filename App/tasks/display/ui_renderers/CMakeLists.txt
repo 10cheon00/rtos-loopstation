@@ -8,4 +8,5 @@ target_include_directories(loopstation_app PUBLIC
 
 add_subdirectory(configs)
 add_subdirectory(symbols)
+add_subdirectory(panels)
 add_subdirectory(widgets)

@@ -6,9 +6,9 @@
 #include "audio_messages.h"
 #include "display_messages.h"
 #include "fx_parameter_store.hpp"
+#include "panel_type.hpp"
 #include "parameter_id.hpp"
 #include "parameter_value.hpp"
-#include "rtos_enum_value.h"
 #include "system_parameter_store.hpp"
 #include "track_parameter_store.hpp"
 #include "utils.hpp"
@@ -123,16 +123,23 @@ void UpdateDisplaySnapshot(RtosMessage_DisplaySnapshot& last_snapshot,
 
 static bool FillPanelRenderPayload(RtosPayload_PanelRender& payload,
                                    const DisplaySnapshotParams& params) {
-  payload.rtos_enum_value_ui_state =
-      Utils::ToRtosEnumValue(params.ui_state.GetId());
-  snprintf(payload.label, DISPLAY_PANEL_LABEL_CAPACITY, "%s",
+  // TODO: 패널 종류에 따라 if-else로 처리하는 것 개선하기
+  if (params.ui_state.GetId() == UiStateMachine::Id::HOME) {
+    payload.rtos_enum_panel_type = Utils::ToRtosEnumValue(PanelType::HOME);
+    payload.data.home = {.bpm = params.master_bpm};
+    return true;
+  }
+
+  payload.rtos_enum_panel_type = Utils::ToRtosEnumValue(PanelType::SLOT);
+  auto& slot = payload.data.slot;
+  snprintf(slot.label, DISPLAY_PANEL_LABEL_CAPACITY, "%s",
            params.ui_state.GetLabel());
-  payload.rtos_enum_value_page_navigation_bitset =
+  slot.rtos_enum_value_page_navigation_bitset =
       params.ui_state.GetPageNavigationBitset().ToRtosEnumValue();
   for (SlotIndex slot_index : SlotIndexArray) {
     if (!std::visit(
             PageSlotPayloadUpdater{
-                payload.page_slots[static_cast<std::size_t>(slot_index)],
+                slot.page_slots[static_cast<std::size_t>(slot_index)],
                 params.fx_selection, params.selected_track_index},
             params.ui_state.GetCurrentPage().GetAt(slot_index))) {
       return false;
