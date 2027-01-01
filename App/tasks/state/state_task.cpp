@@ -125,7 +125,7 @@ void Run(void) {
   osStatus_t os_status;
   TaskStatus task_status;
   StateEventVariant state_event_variant;
-  RtosMessage_DisplaySnapshot display_snapshot;
+  RtosMessage_DisplaySnapshot display_snapshot{};
   RtosMessage_AudioEventSnapshot audio_event_snapshot;
   TrackStateMachine::TrackIdArray track_ids;
   for (;;) {
@@ -150,7 +150,8 @@ void Run(void) {
           {.ui_state = context.ui_state_machine.GetCurrentState(),
            .fx_selection = context.fx_selection,
            .track_ids = track_ids,
-           .selected_track_index = context.selected_track_index});
+           .selected_track_index = context.selected_track_index,
+           .master_bpm = context.master_bpm.bpm});
       EventSnapshotUpdater::UpdateAudioEventSnapshot(audio_event_snapshot);
       SendEventSnapshotToMailBox(display_snapshot, audio_event_snapshot);
     }

@@ -15,6 +15,7 @@ struct DisplaySnapshotParams {
   ParameterUpdater::FxSelection& fx_selection;
   TrackStateMachine::TrackIdArray& track_ids;
   TrackIndex selected_track_index;
+  float master_bpm;
 };
 
 void UpdateDisplaySnapshot(RtosMessage_DisplaySnapshot& last_snapshot,

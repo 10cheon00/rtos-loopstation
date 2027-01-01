@@ -32,10 +32,21 @@ typedef struct {
 } RtosPayload_PageSlotRender;
 
 typedef struct {
-  RtosEnumValue rtos_enum_value_ui_state;
   char label[DISPLAY_PANEL_LABEL_CAPACITY];
   RtosEnumValue rtos_enum_value_page_navigation_bitset;
   RtosPayload_PageSlotRender page_slots[DISPLAY_PAGE_SLOT_COUNT];
+} RtosPayload_SlotPanel;
+
+typedef struct {
+  float bpm;
+} RtosPayload_HomePanel;
+
+typedef struct {
+  RtosEnumValue rtos_enum_panel_type;
+  union {
+    RtosPayload_SlotPanel slot;
+    RtosPayload_HomePanel home;
+  } data;
 } RtosPayload_PanelRender;
 
 typedef struct {

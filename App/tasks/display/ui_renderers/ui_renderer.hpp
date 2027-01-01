@@ -15,7 +15,8 @@ enum class Status : std::uint8_t {
   ERROR,
 };
 
-Status DrawPanelLayout(const char* panel_name, PageNavigationBitset flag);
+Status DrawPanelHeader(const char* panel_name, PageNavigationBitset flag);
+void DrawTempo(float bpm);
 Status DrawPageSlot(PageSlotSnapshotVariant& variant, SlotIndex slot_index);
 
 }  // namespace UiRenderer
