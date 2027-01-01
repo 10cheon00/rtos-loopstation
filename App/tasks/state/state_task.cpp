@@ -450,7 +450,9 @@ static void TransitionTrackStateMachine(
   }
 
   if (id == TrackStateMachine::Id::IDLE) {
-    if (transition_condition ==
+    if (transition_condition == TrackStateMachine::TransitionCondition::ALL_OTHER_TRACK_IDLE_TRACK) {
+      context.master_bpm.start_recording_ticks = osKernelGetTickCount();
+    } else if (transition_condition ==
         TrackStateMachine::TransitionCondition::OTHER_TRACK_FIRST_RECORDING) {
       // 최초 녹음 중인 트랙의 녹음을 끝내고 BPM 계산
       TransitionRecordingOrOverdubbingTrackTo(TrackStateMachine::Id::PLAYING);
